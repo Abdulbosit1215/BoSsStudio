@@ -56,3 +56,6 @@ src/slic3r/GUI/DeviceWeb/DeviceWebHtml/tools/out/
 
 # device_page 前端依赖与构建产物（不入库，需要时本地 npm/pnpm install 恢复）
 node_modules/
+
+__pycache__/
+*.pyc
