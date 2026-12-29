@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="878.7" height="907.1" viewBox="0 0 878.7 907.1">
+  <defs>
+    <pattern id="peoDiamond" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#0F131B"/>
+      <polygon points="16,0 32,16 16,32 0,16" fill="#161E2E" stroke="#293A57" stroke-width="0.9"/>
+      <polygon points="16,4 28,16 16,28 4,16" fill="none" stroke="#38BDF8" stroke-opacity="0.18" stroke-width="0.7"/>
+    </pattern>
+  </defs>
+  <rect width="878.7" height="907.1" fill="url(#peoDiamond)"/>
+  <rect x="12" y="12" width="854.7" height="845" fill="none" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="2"/>
+  <text x="439.35" y="886" text-anchor="middle" fill="#9BD8F5" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">BoSs STUDIO • Q2 PEO DIAMOND EFFECT PLATE (270x270)</text>
+</svg>

@@ -2502,7 +2502,7 @@ static QIDIBedType to_qidi_bed_type(BedType type)
         qidi_bed_type = bbtTexturedPEIPlate;
     else if (type == btSuperTack)
         qidi_bed_type = bbtSuperTackPlate;
-    else if (type == bt3DEffect)
+    else if (type == bt3DEffect || type == btPEODiamond || type == btPETCarbon)
         qidi_bed_type = bbt3DEffectPlate;
 
     return qidi_bed_type;

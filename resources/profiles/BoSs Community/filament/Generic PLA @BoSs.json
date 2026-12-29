@@ -1,0 +1,23 @@
+{
+    "type": "filament",
+    "setting_id": "BOSS_F_PLA",
+    "name": "Generic PLA @BoSs",
+    "from": "system",
+    "instantiation": "true",
+    "filament_type": ["PLA"],
+    "nozzle_temperature": ["215"],
+    "nozzle_temperature_initial_layer": ["220"],
+    "textured_plate_temp": ["60"],
+    "textured_plate_temp_initial_layer": ["60"],
+    "hot_plate_temp": ["60"],
+    "hot_plate_temp_initial_layer": ["60"],
+    "effect_plate_temp": ["60"],
+    "effect_plate_temp_initial_layer": ["60"],
+    "filament_max_volumetric_speed": ["22"],
+    "compatible_printers": [
+        "Voron 2.4 350 0.4 nozzle",
+        "Creality K1C 0.4 nozzle",
+        "Bambu Lab P1S 0.4 nozzle",
+        "Prusa Core One 0.4 nozzle"
+    ]
+}

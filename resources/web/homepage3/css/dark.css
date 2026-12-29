@@ -1,71 +1,70 @@
 html,body
 {
-	background-color:#242428;
+	background-color:#0F1116;
+	color:#F3F5F9;
 }
 
 *
 {
-	border-color: #3E3E45;
+	border-color: #252B3A;
 }
-
 
 .TextS1
 {
-	color:#efeff0;
+	color:#F3F5F9;
 }
 
 .TextS2
 {
-	color:#F8F8F8;
+	color:#B8C2D6;
 }
 
 .DropdownBG
 {
-	background: #3E3E45;
+	background: #1B202C;
 }
 
 .DropdownHeaderBG
 {
-	background-color: #343436;
+	background-color: #151923;
 }
 
 .DropdownFooter:hover {
-	background-color: #4a4a4d;
+	background-color: #262D3F;
 }
 
-/*---字体----*/
-.ZScrol::-webkit-scrollbar-thumb {/*滚动条里面小方块*/
-    background-color: #939594;
+/*---Scrollbar----*/
+.ZScrol::-webkit-scrollbar-thumb {
+    background-color: #363F54;
+    border-radius: 6px;
 }
 
-.ZScrol::-webkit-scrollbar-track {/*滚动条里面轨道*/
-        background: #161817;
+.ZScrol::-webkit-scrollbar-track {
+    background: #0B0D12;
 }
-
-
-
 
 /*----Left Menu Button----*/
 #LoginBtn .trans
 {
-	color: #efeff0;
+	color: #F3F5F9;
 }
 #LogoutBtn:hover
-{	
-	/* y6 */
-	background:#456ef6;
-	color: #efeff0;
+{
+	background:#2F80FF;
+	color: #FFFFFF;
 }
 
 .BtnItem
 {
-	color:#B3B3B5;
+	color:#9BA6BC;
+	border-radius: 8px;
+	transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .BtnItem:hover
 {
-	color: #efeff0;
-	background-color: #456ef6;
+	color: #FFFFFF;
+	background-color: rgba(47, 128, 255, 0.22);
 }
 
 .BtnItem:hover .LeftIcon
@@ -75,8 +74,8 @@ html,body
 
 .BtnItemSelected
 {
-	color: #efeff0;
-	background-color: #456ef6;
+	color: #FFFFFF;
+	background: linear-gradient(90deg, #2F80FF 0%, #00A8E8 100%);
 }
 
 .BtnItemSelected .LeftIcon
@@ -213,5 +212,58 @@ html,body
 
 .academyTab.active{
 	color: #ffffff;
-	border-bottom-color: #ffffff;
+	border-bottom-color: #2F80FF;
+}
+
+/*--- BoSs Studio Custom Welcome Hero ---*/
+#BossHeroBanner {
+	margin: 12px 24px 18px 24px;
+	padding: 18px 22px;
+	border-radius: 12px;
+	background: linear-gradient(135deg, #141925 0%, #101622 60%, #132234 100%);
+	border: 1px solid #263147;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 14px;
+}
+.BossHeroTitle {
+	font-size: 20px;
+	font-weight: 700;
+	color: #F5F8FF;
+	letter-spacing: 0.4px;
+}
+.BossHeroAccent {
+	color: #38BDF8;
+}
+.BossHeroSub {
+	font-size: 12px;
+	color: #93A2BE;
+	margin-top: 4px;
+}
+.BossPillRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.BossPill {
+	padding: 6px 12px;
+	border-radius: 8px;
+	font-size: 12px;
+	font-weight: 600;
+	color: #E2ECFF;
+	background: #1B2335;
+	border: 1px solid #2C3954;
+	cursor: pointer;
+	transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.BossPill:hover {
+	background: #23304A;
+	border-color: #38BDF8;
+}
+.BossPillPrimary {
+	background: linear-gradient(90deg, #2F80FF 0%, #00B4D8 100%);
+	border: none;
+	color: #FFFFFF;
 }

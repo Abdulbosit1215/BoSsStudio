@@ -289,7 +289,7 @@ const char *PresetBundle::QDT_BUNDLE = "QDT";
 const char *PresetBundle::QDT_BUNDLE_Q = "Q Series";
 const char *PresetBundle::QDT_BUNDLE_X_3 = "X 3 Series";
 const char *PresetBundle::QDT_BUNDLE_X_4 = "X 4 Series";
-const char *PresetBundle::QDT_DEFAULT_PRINTER_MODEL = "X-Plus 4";
+const char *PresetBundle::QDT_DEFAULT_PRINTER_MODEL = "Q2";
 const char *PresetBundle::QDT_DEFAULT_PRINTER_VARIANT = "0.4";
 const char *PresetBundle::QDT_DEFAULT_FILAMENT = "QIDI PLA Rapido";
 

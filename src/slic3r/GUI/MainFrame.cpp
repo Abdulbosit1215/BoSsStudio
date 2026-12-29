@@ -4072,6 +4072,34 @@ void MainFrame::init_menubar_as_editor()
     //m_topbar->AddDropDownMenuItem(printer_item);
     //m_topbar->AddDropDownMenuItem(language_item);
     //m_topbar->AddDropDownMenuItem(config_item);
+    // BoSs Studio: Custom Tools & Marketplace Menu
+    wxMenu* bossToolsMenu = new wxMenu();
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("LAN Fleet & QIDI Box Dashboard"), wxT("Open local LAN QIDI Q2 & QIDI Box control dashboard"),
+        [](wxCommandEvent &) {
+            wxString fleet_url = wxString::Format("file:///%s/web/boss_fleet/index.html", from_u8(resources_dir()));
+            fleet_url.Replace("\\", "/");
+            wxLaunchDefaultBrowser(fleet_url);
+        }, "", nullptr, []() { return true; }, this);
+    bossToolsMenu->AppendSeparator();
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("Browse MakerWorld"), wxT("Open MakerWorld 3D model marketplace"),
+        [](wxCommandEvent &) { wxLaunchDefaultBrowser(wxT("https://makerworld.com/en")); },
+        "", nullptr, []() { return true; }, this);
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("Browse Printables"), wxT("Open Printables 3D model marketplace"),
+        [](wxCommandEvent &) { wxLaunchDefaultBrowser(wxT("https://www.printables.com")); },
+        "", nullptr, []() { return true; }, this);
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("Browse Thingiverse"), wxT("Open Thingiverse 3D model marketplace"),
+        [](wxCommandEvent &) { wxLaunchDefaultBrowser(wxT("https://www.thingiverse.com")); },
+        "", nullptr, []() { return true; }, this);
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("Browse Thangs"), wxT("Open Thangs 3D model marketplace"),
+        [](wxCommandEvent &) { wxLaunchDefaultBrowser(wxT("https://thangs.com")); },
+        "", nullptr, []() { return true; }, this);
+    m_topbar->AddDropDownSubMenu(bossToolsMenu, wxT("BoSs Tools"));
+
     m_topbar->AddDropDownSubMenu(helpMenu, _L("Help"));
 
      // OrcaSlicer calibrations

@@ -309,6 +309,8 @@ enum BedType {
     btPTE,
     btSuperTack,
     bt3DEffect,
+    btPEODiamond,
+    btPETCarbon,
     btCount
 };
 
@@ -497,6 +499,12 @@ static std::string bed_type_to_gcode_string(const BedType type)
     case bt3DEffect:
         type_str = "3d_effect_plate";
         break;
+    case btPEODiamond:
+        type_str = "peo_diamond_plate";
+        break;
+    case btPETCarbon:
+        type_str = "pet_carbon_plate";
+        break;
     default:
         type_str = "unknown";
         break;
@@ -522,7 +530,7 @@ static std::string get_bed_temp_key(const BedType type)
     if (type == btPTE)
         return "textured_plate_temp";
 
-    if (type == bt3DEffect)
+    if (type == bt3DEffect || type == btPEODiamond || type == btPETCarbon)
         return "effect_plate_temp";
 
     return "";
@@ -545,7 +553,7 @@ static std::string get_bed_temp_1st_layer_key(const BedType type)
     if (type == btPTE)
         return "textured_plate_temp_initial_layer";
 
-    if (type == bt3DEffect)
+    if (type == bt3DEffect || type == btPEODiamond || type == btPETCarbon)
         return "effect_plate_temp_initial_layer";
 
     return "";

@@ -3597,8 +3597,8 @@ void SelectMachineDialog::start_to_send(PrintHostJob upload_job) {
             }
         } else {
             command = "SAVE_VARIABLE VARIABLE=enable_box VALUE=0";
+            success &= upload_job.printhost->send_command_to_printer(check_status_msg, command);
         }
-        success &= upload_job.printhost->send_command_to_printer(check_status_msg, command);
         if (!success) {
             show_status(PrintDialogStatus::BoxhasSomeProblem);
             return;
@@ -3743,7 +3743,8 @@ void SelectMachineDialog::send_to_sd_card(){
     auto dev_manager = wxGetApp().qdsdevmanager;
     auto obj = dev_manager->getSelectedDevice();
 
-    if(m_isNetMode){
+    // BoSs Studio: Fall back to direct LAN + QIDI Box when not logged in to a QIDI cloud account
+    if(m_isNetMode && !wxGetApp().app_config->get("user_token").empty()){
 #if QDT_RELEASE_TO_PUBLIC
         HttpData http_data;
         json bodyJson;
@@ -6529,12 +6530,8 @@ void SelectMachineDialog::set_default()
         m_check_ext_change_assist->SetValue(m_ext_change_assist);
     }
 
-    NetworkAgent* agent = wxGetApp().getAgent();
-    if (agent) {
-        if (agent->is_user_login()) {
-            show_status(PrintDialogStatus::PrintStatusInit);
-        }
-    }
+    // BoSs Studio: Always initialize print dialog status (including local QIDI Box) even when not logged in
+    show_status(PrintDialogStatus::PrintStatusInit);
 
     m_text_printer_msg->Clear();
     m_statictext_ams_msg->Clear();

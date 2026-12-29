@@ -1755,12 +1755,8 @@ void SendToPrinterDialog::set_default()
     // rset status bar
     m_status_bar->reset();
 
-    NetworkAgent* agent = wxGetApp().getAgent();
-    if (agent) {
-        if (agent->is_user_login()) {
-            show_status(PrintDialogStatus::PrintStatusInit);
-        }
-    }
+    // BoSs Studio: Always initialize print dialog status for local LAN printers without requiring QIDI login
+    show_status(PrintDialogStatus::PrintStatusInit);
 
     // thumbmail
     //wxBitmap bitmap;

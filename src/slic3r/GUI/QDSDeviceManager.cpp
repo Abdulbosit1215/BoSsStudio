@@ -1563,8 +1563,8 @@ void QDSDeviceManager::performHealthCheck() {
                     needs_reconnect = true;
                     reason = "status is " + device->m_status;
                 }
-                // 2. 检查最后更新时间（超过30秒无更新认为连接假死）
-                else if (std::chrono::duration_cast<std::chrono::seconds>(now - device->last_update).count() > 30) {
+                // 2. Check last update time (idle Klipper printers can stay quiet >30s; use 90s before silent reconnect)
+                else if (std::chrono::duration_cast<std::chrono::seconds>(now - device->last_update).count() > 90) {
                     needs_reconnect = true;
                     reason = "no update for " +
                         std::to_string(std::chrono::duration_cast<std::chrono::seconds>(now - device->last_update).count()) + " seconds";
@@ -1575,7 +1575,11 @@ void QDSDeviceManager::performHealthCheck() {
 
             if (needs_reconnect) {
                 BOOST_LOG_TRIVIAL(info) << __FUNCTION__ << "[HealthCheck] Device " << device_id << "device name is " << device->m_name << " needs reconnect: " << reason << std::endl;
-                device->m_status = "offline";  // dk14
+                // BoSs Studio: Do not prematurely force m_status = "offline" on idle timeout;
+                // let reconnectDevice() silently refresh the WebSocket and only mark offline on actual failure.
+                if (device->m_status == "error") {
+                    device->m_status = "offline";
+                }
                 devices_to_reconnect.push_back(device_id);
             }
         }

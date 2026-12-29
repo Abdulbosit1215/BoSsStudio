@@ -1,0 +1,23 @@
+{
+    "type": "filament",
+    "setting_id": "BOSS_F_PETG",
+    "name": "Generic PETG @BoSs",
+    "from": "system",
+    "instantiation": "true",
+    "filament_type": ["PETG"],
+    "nozzle_temperature": ["245"],
+    "nozzle_temperature_initial_layer": ["250"],
+    "textured_plate_temp": ["80"],
+    "textured_plate_temp_initial_layer": ["80"],
+    "hot_plate_temp": ["75"],
+    "hot_plate_temp_initial_layer": ["80"],
+    "effect_plate_temp": ["75"],
+    "effect_plate_temp_initial_layer": ["75"],
+    "filament_max_volumetric_speed": ["16"],
+    "compatible_printers": [
+        "Voron 2.4 350 0.4 nozzle",
+        "Creality K1C 0.4 nozzle",
+        "Bambu Lab P1S 0.4 nozzle",
+        "Prusa Core One 0.4 nozzle"
+    ]
+}

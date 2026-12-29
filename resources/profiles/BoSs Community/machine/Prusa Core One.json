@@ -1,0 +1,11 @@
+{
+    "type": "machine_model",
+    "name": "Prusa Core One",
+    "model_id": "BOSS_CORE_ONE",
+    "nozzle_diameter": "0.4",
+    "machine_tech": "FFF",
+    "family": "BoSs Community",
+    "default_bed_type": "Textured PEI Plate",
+    "not_support_bed_type": "",
+    "default_materials": "Generic PLA @BoSs;Generic PETG @BoSs;Generic ABS @BoSs"
+}

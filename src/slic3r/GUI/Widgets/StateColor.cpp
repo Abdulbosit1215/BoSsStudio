@@ -5,60 +5,58 @@ static bool gDarkMode = false;
 
 static bool operator<(wxColour const &l, wxColour const &r) { return l.GetRGBA() < r.GetRGBA(); }
 
-// Light → dark color mapping
+// BoSs Studio: Deeper Obsidian Carbon Dark Palette (Light -> Dark color mapping)
 static std::map<wxColour, wxColour> gDarkColors{
-    {ThemeColor::BrandGreen,  "#21A452"},/*green*/
-    {ThemeColor::BrandGreenPressed, "#1C8A46"},
-    {ThemeColor::BrandGreenHovered, "#37B865"},
-    //y85
-    {ThemeColor::BrandBlue,  "#4479fb"},/*blue*/
-    {ThemeColor::BrandBlueHovered, "#74a8ff"},
-    {ThemeColor::BrandBluePressed, "#0042ff"},
+    {ThemeColor::BrandGreen,  "#00C896"},/*BoSs accent green*/
+    {ThemeColor::BrandGreenPressed, "#00A37A"},
+    {ThemeColor::BrandGreenHovered, "#1FE0B0"},
+    // BoSs electric blue/cyan accent
+    {ThemeColor::BrandBlue,  "#2F80FF"},/*blue*/
+    {ThemeColor::BrandBlueHovered, "#5CA1FF"},
+    {ThemeColor::BrandBluePressed, "#1A60D6"},
 
-    {ThemeColor::Warning,     "#D15B00"},
-    {ThemeColor::Danger,      "#BB2A3A"},/*red*/
-    {ThemeColor::Link,        "#479EF5"},/*blue*/
-    {ThemeColor::TextPrimary, "#EFEFF0"},/*black*/
-    {"#2C2C2E", "#B3B3B4"},
-    {"#E5E7EB", "#374151"},/*gray200 -> gray800*/
-    {ThemeColor::TextMuted,   "#818183"},/*gray -> */    // same hex as Grey700
-    {ThemeColor::TextMutedBright, "#B7B7BB"}, // #fff @ 60% opacity over Grey300's dark mapping    
-    {"#ACACAC", "#54545A"},
-    {ThemeColor::Grey300,     "#4C4C55"},/*gray -> */
-    {ThemeColor::Grey350,     "#3E3E45"},
-    {ThemeColor::TextSecondary, "#E5E5E4"}, // #323A3D
-    {ThemeColor::TextDisabled,  "#5A5A5A"}, // #909090
-    {ThemeColor::White,       "#2D2D31"},
-    {ThemeColor::Grey200,     "#36363C"},
-    {ThemeColor::Grey250,     "#36363B"},
-    {"#3B4446", "#2D2D30"},
-    {ThemeColor::Grey400,     "#54545B"},
-    {"#DBFDD5", "#3B3B40"},
+    {ThemeColor::Warning,     "#F59E0B"},
+    {ThemeColor::Danger,      "#EF4444"},/*red*/
+    {ThemeColor::Link,        "#38BDF8"},/*cyan link*/
+    {ThemeColor::TextPrimary, "#F3F5F9"},/*crisp white*/
+    {"#2C2C2E", "#CBD2E0"},
+    {"#E5E7EB", "#262B38"},/*border*/
+    {ThemeColor::TextMuted,   "#8B94A8"},/*muted slate*/
+    {ThemeColor::TextMutedBright, "#B4BCD0"},
+    {"#ACACAC", "#42495C"},
+    {ThemeColor::Grey300,     "#2A2F3E"},/*elevated surface*/
+    {ThemeColor::Grey350,     "#222735"},
+    {ThemeColor::TextSecondary, "#E2E8F0"},
+    {ThemeColor::TextDisabled,  "#525A6E"},
+    {ThemeColor::White,       "#151821"},/*panel surface*/
+    {ThemeColor::Grey200,     "#1C202B"},/*card surface*/
+    {ThemeColor::Grey250,     "#1A1E28"},
+    {"#3B4446", "#161A24"},
+    {ThemeColor::Grey400,     "#363D50"},
+    {"#DBFDD5", "#1F2633"},
     {"#000000", "#FFFFFE"},
-    {"#F4F4F4", "#36363D"},
-    {"#F7F7F7", "#333337"},
-    {"#DBDBDB", "#4A4A51"},
-    {ThemeColor::LightBlue,  "#283232"},
-    {"#323A3C", "#E5E5E6"},
-    {"#6B6B6A", "#B3B3B5"},
-    {"#303A3C", "#E5E5E5"},
-    {"#FEFFFF", "#242428"},
-    {ThemeColor::Grey450,     "#2D2D29"}, // #A6A9AA
-    {"#363636", "#B2B3B5"},
-    {"#F0F0F1", "#404040"},
-    {ThemeColor::Grey500,     "#53545A"},
-    {"#D7E8DE", "#1F2B27"},
-    {"#2B3436", "#808080"},
-    {"#ABABAB", "#ABABAB"},
-    {"#D9D9D9", "#2D2D32"},
-    {"#EBF9F0", "#293F34"},
-    {"#DBFDE7", "#1F3529"},
-    {"#ADADAD", "#D2D2D2"},
+    {"#F4F4F4", "#1B1F2A"},
+    {"#F7F7F7", "#171B24"},
+    {"#DBDBDB", "#2D3344"},
+    {ThemeColor::LightBlue,  "#142333"},
+    {"#323A3C", "#E4E8F0"},
+    {"#6B6B6A", "#A8B0C2"},
+    {"#303A3C", "#E2E6EE"},
+    {"#FEFFFF", "#0F1116"},/*deep carbon window bg*/
+    {ThemeColor::Grey450,     "#181B23"},
+    {"#363636", "#B0B8C8"},
+    {"#F0F0F1", "#252A36"},
+    {ThemeColor::Grey500,     "#383F52"},
+    {"#D7E8DE", "#122624"},
+    {"#2B3436", "#7E879B"},
+    {"#ABABAB", "#A0A8B8"},
+    {"#D9D9D9", "#191D27"},
+    {"#EBF9F0", "#132E29"},
+    {"#DBFDE7", "#102823"},
+    {"#ADADAD", "#C8D0DE"},
     //y
-    {"#e0ffff", "#0078d7"},
-    {"#afeeff", "#4479fb"},
-    
-    //{"#F0F0F0", "#4C4C54"},
+    {"#e0ffff", "#0088CC"},
+    {"#afeeff", "#2F80FF"},
 };
 
 std::map<wxColour, wxColour> const & StateColor::GetDarkMap() 

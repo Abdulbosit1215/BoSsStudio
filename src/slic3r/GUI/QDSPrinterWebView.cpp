@@ -1725,8 +1725,8 @@ void QDSPrinterWebView::SetLoginStatus(bool status) {
     } 
     else {
 #if QDT_RELEASE_TO_PUBLIC
-        //dk14
-        stopSSDPPatrolThread();
+        // BoSs Studio: Keep local LAN SSDP discovery active even when logged out
+        startSSDPPatrolThread();
         std::vector<NetDevice> devices;
         wxGetApp().set_devices(devices);
 

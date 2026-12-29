@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BoSs Studio — LAN Fleet &amp; QIDI Box Control</title>
+<style>
+  :root {
+    --bg: #0F1116;
+    --surface: #151923;
+    --card: #1B202D;
+    --border: #283044;
+    --text: #F3F5F9;
+    --muted: #8E9AB2;
+    --accent: #2F80FF;
+    --cyan: #38BDF8;
+    --green: #00C896;
+    --warn: #F59E0B;
+    --danger: #EF4444;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+  .header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 16px 20px; background: linear-gradient(135deg, #141A28 0%, #101521 100%);
+    border: 1px solid var(--border); border-radius: 12px; margin-bottom: 18px;
+  }
+  .brand { font-size: 20px; font-weight: 700; }
+  .brand span { color: var(--cyan); }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input, select {
+    background: #10131C; border: 1px solid var(--border); color: var(--text);
+    padding: 8px 10px; border-radius: 8px; font-size: 13px;
+  }
+  button {
+    background: #20283B; border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  button:hover { border-color: var(--cyan); background: #263149; }
+  button.primary { background: linear-gradient(90deg, var(--accent), #00A8E8); border: none; color: #fff; }
+  button.danger { background: rgba(239, 68, 68, 0.16); border-color: var(--danger); color: #FCA5A5; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+  }
+  .card-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .badge {
+    font-size: 11px; padding: 3px 9px; border-radius: 999px; font-weight: 700;
+    background: #232B3D; color: var(--muted);
+  }
+  .badge.online { background: rgba(0, 200, 150, 0.18); color: var(--green); }
+  .badge.printing { background: rgba(47, 128, 255, 0.22); color: var(--cyan); }
+  .badge.offline { background: rgba(239, 68, 68, 0.16); color: #FCA5A5; }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .metric {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+  }
+  .metric label { display: block; font-size: 11px; color: var(--muted); }
+  .metric strong { font-size: 16px; color: var(--text); }
+  .bar-bg { height: 8px; background: #10131C; border-radius: 6px; overflow: hidden; margin: 8px 0 12px; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); width: 0%; transition: width 0.4s; }
+  .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin: 12px 0 8px; }
+  .slots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .slot {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px;
+  }
+  .slot-head { font-size: 12px; font-weight: 700; margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .log {
+    margin-top: 16px; background: #0B0D12; border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 14px; font-family: Consolas, monospace; font-size: 12px; color: #9BD8F5;
+    max-height: 150px; overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="brand">BoSs <span>Studio</span> &bull; Fleet &amp; QIDI Box Control</div>
+      <div class="sub">100% Local LAN Moonraker Control &bull; No QIDI Cloud Login Required</div>
+    </div>
+    <div class="row">
+      <input id="inName" placeholder="Printer Name (e.g. QIDI Q2 Combo)" style="width:190px" />
+      <input id="inIp" placeholder="IP:Port (e.g. 192.168.1.50:7125)" style="width:190px" />
+      <button class="primary" onclick="addPrinter()">+ Add Printer</button>
+      <button onclick="pollAll()">Refresh All</button>
+    </div>
+  </div>
+
+  <div id="fleet" class="grid"></div>
+  <div id="log" class="log">[BoSs Fleet] Ready. Add your QIDI Q2 Combo LAN IP above (Moonraker port defaults to 7125).</div>
+
+<script>
+const STORAGE_KEY = "boss_studio_fleet_v1";
+let printers = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+if (!printers.length) {
+  printers = [{ id: "q2-main", name: "QIDI Q2 Combo", ip: "192.168.1.100:7125" }];
+}
+
+function logMsg(msg) {
+  const el = document.getElementById("log");
+  const ts = new Date().toLocaleTimeString();
+  el.textContent = `[${ts}] ${msg}\n` + el.textContent;
+}
+
+function saveFleet() { localStorage.setItem(STORAGE_KEY, JSON.stringify(printers)); }
+
+function normalizeBase(ip) {
+  let s = ip.trim();
+  if (!s.startsWith("http://") && !s.startsWith("https://")) s = "http://" + s;
+  if (!/:\d+$/.test(s)) s += ":7125";
+  return s.replace(/\/+$/, "");
+}
+
+function addPrinter() {
+  const name = document.getElementById("inName").value.trim() || "Klipper Printer";
+  const ip = document.getElementById("inIp").value.trim();
+  if (!ip) return;
+  printers.push({ id: "p_" + Date.now(), name, ip });
+  saveFleet();
+  document.getElementById("inName").value = "";
+  document.getElementById("inIp").value = "";
+  renderFleet();
+  pollAll();
+}
+
+function removePrinter(id) {
+  printers = printers.filter(p => p.id !== id);
+  saveFleet();
+  renderFleet();
+}
+
+async function sendGcode(id, script, label) {
+  const p = printers.find(x => x.id === id);
+  if (!p) return;
+  const base = normalizeBase(p.ip);
+  try {
+    const res = await fetch(`${base}/printer/gcode/script`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ script })
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    logMsg(`${p.name}: Sent ${label || script}`);
+    setTimeout(() => pollOne(p), 500);
+  } catch (err) {
+    logMsg(`${p.name}: Failed (${err.message}) — check LAN IP & Moonraker CORS.`);
+  }
+}
+
+function setPlatePreset(id, bed, chamber, label) {
+  let script = `SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=${bed}`;
+  if (chamber > 0) script += `\nSET_HEATER_TEMPERATURE HEATER=chamber TARGET=${chamber}`;
+  sendGcode(id, script, label);
+}
+
+function startBoxDry(id) {
+  const temp = parseInt(document.getElementById(`dryTemp_${id}`).value || "55", 10);
+  const hrs = parseInt(document.getElementById(`dryHrs_${id}`).value || "4", 10);
+  const script = `SAVE_VARIABLE VARIABLE=BOX_DRYING_ROLL_ENABLE VALUE=1\nBOX_START_DRYING BOX=0 TIME=${hrs} TEMP=${temp}`;
+  sendGcode(id, script, `QIDI Box Dry (${temp}C / ${hrs}h)`);
+}
+
+async function pollOne(p) {
+  const base = normalizeBase(p.ip);
+  const badge = document.getElementById(`badge_${p.id}`);
+  try {
+    const q = "extruder&heater_bed&heater_generic%20chamber&print_stats&virtual_sdcard";
+    const res = await fetch(`${base}/printer/objects/query?${q}`);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = (await res.json()).result.status;
+    const st = data.print_stats?.state || "standby";
+    const pct = Math.round((data.virtual_sdcard?.progress || 0) * 100);
+    document.getElementById(`ext_${p.id}`).textContent = `${(data.extruder?.temperature ?? 0).toFixed(1)}° / ${data.extruder?.target ?? 0}°`;
+    document.getElementById(`bed_${p.id}`).textContent = `${(data.heater_bed?.temperature ?? 0).toFixed(1)}° / ${data.heater_bed?.target ?? 0}°`;
+    const ch = data["heater_generic chamber"];
+    document.getElementById(`chm_${p.id}`).textContent = ch ? `${(ch.temperature ?? 0).toFixed(1)}° / ${ch.target ?? 0}°` : "—";
+    document.getElementById(`job_${p.id}`).textContent = data.print_stats?.filename ? `${data.print_stats.filename} (${pct}%)` : `Idle (${st})`;
+    document.getElementById(`bar_${p.id}`).style.width = `${pct}%`;
+    badge.textContent = st.toUpperCase();
+    badge.className = "badge " + (st === "printing" ? "printing" : "online");
+  } catch (err) {
+    if (badge) { badge.textContent = "OFFLINE / UNREACHABLE"; badge.className = "badge offline"; }
+  }
+}
+
+function pollAll() { printers.forEach(pollOne); }
+
+function renderFleet() {
+  const root = document.getElementById("fleet");
+  root.innerHTML = printers.map(p => `
+    <div class="card">
+      <div class="card-title">
+        <div>
+          <strong>${p.name}</strong>
+          <div class="sub">${p.ip}</div>
+        </div>
+        <div class="row">
+          <span id="badge_${p.id}" class="badge">CHECKING...</span>
+          <button class="danger" onclick="removePrinter('${p.id}')">×</button>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><label>Nozzle</label><strong id="ext_${p.id}">--</strong></div>
+        <div class="metric"><label>Hot Bed</label><strong id="bed_${p.id}">--</strong></div>
+        <div class="metric"><label>Chamber</label><strong id="chm_${p.id}">--</strong></div>
+      </div>
+
+      <div class="sub" id="job_${p.id}">Waiting for Moonraker...</div>
+      <div class="bar-bg"><div id="bar_${p.id}" class="bar-fill"></div></div>
+
+      <div class="row">
+        <button onclick="sendGcode('${p.id}','PAUSE','Pause')">Pause</button>
+        <button onclick="sendGcode('${p.id}','RESUME','Resume')">Resume</button>
+        <button class="danger" onclick="sendGcode('${p.id}','CANCEL_PRINT','Cancel Print')">Cancel</button>
+        <button onclick="sendGcode('${p.id}','G28','Home All')">Home</button>
+        <button onclick="sendGcode('${p.id}','M104 S0\\nM140 S0\\nM141 S0','Cooldown')">Cooldown</button>
+      </div>
+
+      <div class="section-label">Custom Plate Quick-Preheat</div>
+      <div class="row">
+        <button onclick="setPlatePreset('${p.id}',60,0,'PEO Diamond PLA 60C')">PEO Diamond PLA</button>
+        <button onclick="setPlatePreset('${p.id}',60,0,'PET Carbon PLA 60C')">PET Carbon PLA</button>
+        <button onclick="setPlatePreset('${p.id}',78,0,'PET Carbon PETG 78C')">PET Carbon PETG</button>
+        <button onclick="setPlatePreset('${p.id}',105,55,'PEI ABS 105C+Chamber')">PEI ABS + Chamber</button>
+      </div>
+
+      <div class="section-label">QIDI Box Local LAN Control (No Account Needed)</div>
+      <div class="row" style="margin-bottom:8px">
+        <button class="primary" onclick="sendGcode('${p.id}','SAVE_VARIABLE VARIABLE=enable_box VALUE=1','Enable QIDI Box')">Enable Box</button>
+        <button onclick="sendGcode('${p.id}','SAVE_VARIABLE VARIABLE=enable_box VALUE=0','Disable QIDI Box')">Disable Box</button>
+        <input id="dryTemp_${p.id}" type="number" value="55" style="width:68px" title="Dry Temp C" />
+        <input id="dryHrs_${p.id}" type="number" value="4" style="width:58px" title="Dry Hours" />
+        <button onclick="startBoxDry('${p.id}')">Start Drying</button>
+        <button onclick="sendGcode('${p.id}','BOX_STOP_DRYING BOX=0','Stop Drying')">Stop Dry</button>
+      </div>
+      <div class="slots">
+        ${[0,1,2,3].map(s => `
+          <div class="slot">
+            <div class="slot-head"><span>Slot ${s + 1}</span><span style="color:var(--cyan)">T${s}</span></div>
+            <div class="row">
+              <button onclick="sendGcode('${p.id}','LOAD_FILAMENT_CONTROL SLOT=${s}','Load Slot ${s+1}')">Load</button>
+              <button onclick="sendGcode('${p.id}','UNLOAD_FILAMENT_CONTROL SLOT=${s}','Unload Slot ${s+1}')">Unload</button>
+              <button onclick="sendGcode('${p.id}','READ_RFID SLOT=${s}','RFID Slot ${s+1}')">RFID</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `).join("");
+}
+
+renderFleet();
+pollAll();
+setInterval(pollAll, 5000);
+</script>
+</body>
+</html>

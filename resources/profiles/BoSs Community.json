@@ -1,0 +1,27 @@
+{
+    "name": "BoSs Community",
+    "version": "02.09.02.65",
+    "force_update": "0",
+    "description": "BoSs Studio Additional Multi-Brand Printers (Voron, Creality, Bambu, Prusa)",
+    "machine_model_list": [
+        { "name": "Voron 2.4 350", "sub_path": "machine/Voron 2.4 350.json" },
+        { "name": "Creality K1C", "sub_path": "machine/Creality K1C.json" },
+        { "name": "Bambu Lab P1S", "sub_path": "machine/Bambu Lab P1S.json" },
+        { "name": "Prusa Core One", "sub_path": "machine/Prusa Core One.json" }
+    ],
+    "process_list": [
+        { "name": "0.20mm Standard @BoSs", "sub_path": "process/0.20mm Standard @BoSs.json" },
+        { "name": "0.16mm Quality @BoSs", "sub_path": "process/0.16mm Quality @BoSs.json" }
+    ],
+    "filament_list": [
+        { "name": "Generic PLA @BoSs", "sub_path": "filament/Generic PLA @BoSs.json" },
+        { "name": "Generic PETG @BoSs", "sub_path": "filament/Generic PETG @BoSs.json" },
+        { "name": "Generic ABS @BoSs", "sub_path": "filament/Generic ABS @BoSs.json" }
+    ],
+    "machine_list": [
+        { "name": "Voron 2.4 350 0.4 nozzle", "sub_path": "machine/Voron 2.4 350 0.4 nozzle.json" },
+        { "name": "Creality K1C 0.4 nozzle", "sub_path": "machine/Creality K1C 0.4 nozzle.json" },
+        { "name": "Bambu Lab P1S 0.4 nozzle", "sub_path": "machine/Bambu Lab P1S 0.4 nozzle.json" },
+        { "name": "Prusa Core One 0.4 nozzle", "sub_path": "machine/Prusa Core One 0.4 nozzle.json" }
+    ]
+}

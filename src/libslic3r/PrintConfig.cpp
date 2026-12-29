@@ -1051,7 +1051,9 @@ static const t_config_enum_values s_keys_map_BedType = {
     { "High Temp Plate",    btPEI  },
     { "Textured PEI Plate", btPTE },
     {"Supertack Plate",     btSuperTack},
-    { "3D Effect Plate",    bt3DEffect }
+    { "3D Effect Plate",    bt3DEffect },
+    { "PEO Diamond Plate",  btPEODiamond },
+    { "PET Carbon Fiber Plate", btPETCarbon }
 };
 CONFIG_OPTION_ENUM_DEFINE_STATIC_MAPS(BedType)
 
@@ -2109,13 +2111,17 @@ void PrintConfigDef::init_fff_params()
     def->enum_values.emplace_back("High Temp Plate");
     def->enum_values.emplace_back("Textured PEI Plate");
     def->enum_values.emplace_back("Supertack Plate");
-    def->enum_values.emplace_back("3D Effect Plate");    
+    def->enum_values.emplace_back("3D Effect Plate");
+    def->enum_values.emplace_back("PEO Diamond Plate");
+    def->enum_values.emplace_back("PET Carbon Fiber Plate");
     def->enum_labels.emplace_back(L("Cool Plate"));
     def->enum_labels.emplace_back(L("Engineering Plate"));
     def->enum_labels.emplace_back(L("Smooth PEI Plate / High Temp Plate"));
     def->enum_labels.emplace_back(L("Textured PEI Plate"));
     def->enum_labels.emplace_back(L("QIDI Cool Plate SuperTack"));
     def->enum_labels.emplace_back(L("3D Effect Plate"));
+    def->enum_labels.emplace_back(L("PEO Diamond Effect Plate"));
+    def->enum_labels.emplace_back(L("PET Carbon Fiber Plate"));
     def->set_default_value(new ConfigOptionEnum<BedType>(btPC));
 
     // QDS

@@ -306,7 +306,29 @@ WebViewPanel::WebViewPanel(wxWindow *parent)
     m_online_back_btn    = make_online_toolbar_button("mall_control_back", _CTX(L_CONTEXT("Back", "WebView"), "WebView"));
     m_online_refresh_btn = make_online_toolbar_button("mall_control_refresh", _L("Refresh"));
     left_group->Add(m_online_back_btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(12));
-    left_group->Add(m_online_refresh_btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(12));
+    left_group->Add(m_online_refresh_btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(16));
+
+    // BoSs Studio: Quick-switch 3D model marketplaces right inside Online Models
+    auto add_marketplace_btn = [this, left_group, &toolbar_bg](const wxString &label, const wxString &url) {
+        auto *btn = new wxButton(m_online_toolbar_panel, wxID_ANY, label, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE);
+        btn->SetBackgroundColour(toolbar_bg);
+        btn->SetForegroundColour(StateColor::darkModeColorFor(wxColour("#262E30")));
+        btn->SetMinSize(wxSize(-1, FromDIP(26)));
+        btn->Bind(wxEVT_BUTTON, [this, url](wxCommandEvent &) {
+            if (m_browserMW) {
+                if (m_browserML) m_browserML->Hide();
+                m_browserMW->Show();
+                m_browserMW->LoadURL(url);
+                m_online_container->Layout();
+            }
+        });
+        left_group->Add(btn, 0, wxALIGN_CENTER_VERTICAL | wxRIGHT, FromDIP(8));
+    };
+    add_marketplace_btn(wxT("MakerWorld"),  wxT("https://makerworld.com/en"));
+    add_marketplace_btn(wxT("Printables"),  wxT("https://www.printables.com"));
+    add_marketplace_btn(wxT("Thingiverse"), wxT("https://www.thingiverse.com"));
+    add_marketplace_btn(wxT("Thangs"),      wxT("https://thangs.com"));
+    add_marketplace_btn(wxT("MakerOnline"), wxT("https://www.makeronline.com"));
 
     m_online_open_browser_btn = make_online_toolbar_button("open_in_browser", _L("Open in browser"));
     right_group->Add(m_online_open_browser_btn, 0, wxALIGN_CENTER_VERTICAL);
