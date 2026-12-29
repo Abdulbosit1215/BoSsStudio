@@ -29,9 +29,7 @@
 
 //y87
 #include "QDSDeviceManager.hpp"
-#if QDT_RELEASE_TO_PUBLIC
 #include "../QIDI/P2PManager.hpp"
-#endif
 #include "slic3r/Utils/PrintHost.hpp"
 
 

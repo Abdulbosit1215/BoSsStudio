@@ -1567,7 +1567,9 @@ void GUI_App::post_init()
             this->preset_updater->sync(http_url, language, network_ver, sys_preset ? preset_bundle : nullptr);
 
             //QDS: check new version
+#if QDT_RELEASE_TO_PUBLIC
             this->check_new_version();
+#endif
 
             //QDS: pull the studio version policy, the startup check point waits for it
             VersionPolicyManager::inst().init([this] {

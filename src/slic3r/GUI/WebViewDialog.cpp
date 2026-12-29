@@ -681,11 +681,17 @@ void WebViewPanel::MWLoad()
 	wxString mw_jumpurl = "";
     wxString language_code = wxString::FromUTF8(GetStudioLanguage()).BeforeFirst('_');
     //dk13
+#if QDT_RELEASE_TO_PUBLIC
     std::string maker_host = QIDIMakerUrlBuilder::getInstance().get_maker_host();
     wxString web_host = wxString::FromUTF8(maker_host.substr(0, maker_host.find('/', maker_host.find("://") + 3)));
     wxString lang_seg = web_host.Contains(".cn") ? "zh" : "en";
     wxString cookie_domain = web_host.AfterFirst('/').AfterFirst('/');
     mw_jumpurl = wxString::Format("%s/%s/studio?_lang=%s&_modelId=%s", web_host, lang_seg, language_code, wxString(m_online_moddlId));
+#else
+    // BoSs Studio: Load MakerWorld directly in Online Models tab (with Printables/Thingiverse/Thangs toolbar switcher)
+    wxString cookie_domain = "makerworld.com";
+    mw_jumpurl = "https://makerworld.com/en";
+#endif
     //mw_jumpurl = wxString::Format("https://api-test.qidi3dprinter.com/zh/studio?_lang=%s&_modelId=%s", language_code, wxString(m_online_moddlId));
 
 	m_online_moddlId = "";
@@ -2725,6 +2731,7 @@ void WebViewPanel::OpenMakerworldSearchPage(std::string KeyWord)
 	wxString mw_jumpurl = "";
     wxString language_code = wxString::FromUTF8(GetStudioLanguage()).BeforeFirst('_');
     //dk13
+#if QDT_RELEASE_TO_PUBLIC
     std::string maker_host = QIDIMakerUrlBuilder::getInstance().get_maker_host();
     wxString web_host = wxString::FromUTF8(maker_host.substr(0, maker_host.find('/', maker_host.find("://") + 3)));
     wxString lang_seg = web_host.Contains(".cn") ? "zh" : "en";
@@ -2733,6 +2740,12 @@ void WebViewPanel::OpenMakerworldSearchPage(std::string KeyWord)
         language_code,
         wxString::FromUTF8(UrlEncode(KeyWord))
     );
+#else
+    mw_jumpurl = wxString::Format(
+        "https://makerworld.com/en/search/models?keyword=%s",
+        wxString::FromUTF8(UrlEncode(KeyWord))
+    );
+#endif
     // mw_jumpurl = wxString::Format(
     //     "https://api-test.qidi3dprinter.com/en/studio/models?_lang=%s&keyword=%s&from_library=true",
     //     language_code,
