@@ -267,14 +267,6 @@ if (WIN32)
                 VERBATIM
             )
         endforeach ()
-
-        if ("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
-            qidistudio_copy_dlls(QIDIStudioDllsCopy "Debug" "d" output_dlls_Debug)
-        elseif("${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo")
-            qidistudio_copy_dlls(QIDIStudioDllsCopy "RelWithDebInfo" "" output_dlls_RelWithDebInfo)
-        else()
-            qidistudio_copy_dlls(QIDIStudioDllsCopy "Release" "" output_dlls_Release)
-        endif()
     else ()
         file(TO_NATIVE_PATH "${CMAKE_CURRENT_BINARY_DIR}/resources" WIN_RESOURCES_SYMLINK)
         add_custom_command(TARGET QIDIStudio POST_BUILD
@@ -283,6 +275,14 @@ if (WIN32)
             VERBATIM
         )
     endif ()
+
+    if ("${CMAKE_BUILD_TYPE}" STREQUAL "Debug")
+        qidistudio_copy_dlls(QIDIStudioDllsCopy "Debug" "d" output_dlls_Debug)
+    elseif("${CMAKE_BUILD_TYPE}" STREQUAL "RelWithDebInfo")
+        qidistudio_copy_dlls(QIDIStudioDllsCopy "RelWithDebInfo" "" output_dlls_RelWithDebInfo)
+    else()
+        qidistudio_copy_dlls(QIDIStudioDllsCopy "Release" "" output_dlls_Release)
+    endif()
 
 
 else ()
