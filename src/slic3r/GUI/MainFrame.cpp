@@ -1388,8 +1388,8 @@ void MainFrame::update_title()
     if (m_topbar)
         m_topbar->SetTitle(title);
     // Also reflect the "*" in the window/taskbar title, which set_project_name builds
-    // as "<name> - QIDIStudio".
-    SetTitle(title + " - QIDIStudio");
+    // as "<name> - BoSs Studio".
+    SetTitle(title + " - BoSs Studio");
 #else
     SetTitle(title);
 #ifdef __APPLE__
@@ -3206,6 +3206,13 @@ static wxMenu* generate_help_menu()
         }, "", nullptr, []() {
             return true;
         });
+#else
+    append_menu_item(helpMenu, wxID_ANY, wxT("Check for BoSs Studio Updates"), wxT("Open BoSs Studio GitHub releases and build updates"),
+        [](wxCommandEvent&) {
+            wxLaunchDefaultBrowser(wxT("https://github.com/Abdulbosit1215/BoSsStudio/releases"));
+        }, "", nullptr, []() {
+            return true;
+        });
 #endif
 //B
     //     append_menu_item(helpMenu, wxID_ANY, _L("Check for Presets Update"), _L("Check for Presets Update"), [](wxCommandEvent &) {
@@ -3917,7 +3924,7 @@ void MainFrame::init_menubar_as_editor()
             L("Hide %s"),
             L("Hide Others"),
             L("Show All"),
-            L("Quit QIDIStudio")
+            L("Quit BoSs Studio")
         };
 #else
     wxMenu* parent_menu = m_topbar->GetTopMenu();

@@ -6,13 +6,13 @@ PRODUCTVERSION @SLIC3R_COMMA_SEPARATED_VERSION@
  {
   BLOCK "040904E4"
   {
-   VALUE "CompanyName", "QIDI Technology"
+   VALUE "CompanyName", "BoSs Studio"
    VALUE "FileDescription", "@SLIC3R_APP_NAME@"
    VALUE "FileVersion", "@SLIC3R_VERSION@"
    VALUE "ProductName", "@SLIC3R_APP_NAME@"
    VALUE "ProductVersion", "@SLIC3R_BUILD_ID@"
    VALUE "InternalName", "@SLIC3R_APP_NAME@"
-   VALUE "LegalCopyright", "Copyright(C) 2025 QIDI All Rights Reserved"
+   VALUE "LegalCopyright", "BoSs Studio - Based on QIDI Studio / OrcaSlicer / PrusaSlicer (AGPLv3)"
    VALUE "OriginalFilename", "qidi-studio.exe"
   }
  }

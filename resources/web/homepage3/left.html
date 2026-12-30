@@ -2,117 +2,214 @@
 <html>
 <head>
 <meta charset="utf-8">
-<!-- Scripts may only come from the bundled resources; no remote code, see home.html.
-     'unsafe-eval' is required: the host pushes every menu update through
-     evaluateJavaScript(), which WebKit before macOS 26 checks against this policy. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: blob: https: http:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'" />
 <meta http-equiv="Cache-Control" content="max-age=7200" />
 <meta name="viewport" content="width=device-width,initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0,user-scalable=no">
-<title>homepage</title>
+<title>BoSs Studio</title>
 <link rel="stylesheet" type="text/css" href="./css/common.css" />
 <link rel="stylesheet" type="text/css" href="./css/left.css" />
 <link rel="stylesheet" type="text/css" href="./css/left_mini.css" media="screen and (max-width: 168px)" />
-<link rel="stylesheet" type="text/css" href="./css/dark.css" />	
+<link rel="stylesheet" type="text/css" href="./css/dark.css" />
+<style>
+  html, body {
+    background: #1C1E22 !important;
+    color: #E8EAED !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+  }
+  #LeftBoard {
+    display: flex !important;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+    background: #1C1E22 !important;
+    border-right: 1px solid #36393F;
+    box-sizing: border-box;
+    padding: 16px 12px 14px;
+  }
+  .BossLeftBrand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 14px;
+    border-bottom: 1px solid #36393F;
+    margin-bottom: 12px;
+  }
+  .BossLeftBrand img {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+  .BossLeftBrandText {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .BossLeftName {
+    font-size: 14px;
+    font-weight: 700;
+    color: #E8EAED;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .BossLeftSub {
+    font-size: 11px;
+    color: #9CA3AF;
+    white-space: nowrap;
+    margin-top: 1px;
+  }
+  #BtnArea {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1;
+    justify-content: space-between;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+  .TopContainer, .BottomContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+  }
+  .BottomContainer {
+    border-top: 1px solid #36393F;
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .BtnItem {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    height: 36px !important;
+    padding: 0 10px !important;
+    border-radius: 4px !important;
+    cursor: pointer;
+    color: #9CA3AF !important;
+    background: transparent !important;
+    border: 1px solid transparent;
+    transition: background 0.12s ease, color 0.12s ease;
+    box-sizing: border-box;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+  .BtnItem:hover {
+    background: #292C31 !important;
+    color: #E8EAED !important;
+  }
+  .BtnItem.BtnItemSelected {
+    background: #3D424A !important;
+    color: #E8EAED !important;
+    border-color: #4B5058;
+  }
+  .BossNavGlyph {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: currentColor;
+  }
+  .BossNavGlyph svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .BtnText {
+    font-size: 13px !important;
+    font-weight: 500;
+    color: inherit !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .BossLocalBadge {
+    margin-top: 8px;
+    padding: 7px 10px;
+    border-radius: 4px;
+    background: #151619;
+    border: 1px solid #36393F;
+    font-size: 11px;
+    color: #9CA3AF;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .BossLocalDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #22C55E;
+    flex-shrink: 0;
+  }
+  @media screen and (max-width: 168px) {
+    .BossLeftBrandText, .BtnText, .BossLocalBadge span:last-child { display: none !important; }
+    .BossLeftBrand, .BtnItem, .BossLocalBadge { justify-content: center; padding-left: 0 !important; padding-right: 0 !important; }
+  }
+</style>
 
 <script type="text/javascript" src="../include/jquery-2.1.1.min.js"></script>
-<script type="text/javascript" src="../include/json2.js"></script>	
-<script type="text/javascript" src="../include/globalapi.js"></script>	
-
-<script type="text/javascript" src="../data/text.js"></script>		
-	
+<script type="text/javascript" src="../include/json2.js"></script>
+<script type="text/javascript" src="../include/globalapi.js"></script>
+<script type="text/javascript" src="../data/text.js"></script>
 <script type="text/javascript" src="js/left.js"></script>
 </head>
 <body class="ZScrol" onLoad="OnInit()">
 <div id="LeftBoard">
-	<div id="LoginArea">
-	<div id="ServerConnectFailTip">
-		<div id="ServerConnectFailText" class="trans" tid="t172">Unable to connect to the device server. Please check your network and firewall.</div>
-	</div>
-	<div id="Login1" onClick="OnLoginOrRegister()">
-		<div id="Icon1"><img id="QDTIcon" src="img/left_home_account.svg" /></div>
-		<div id="LoginBtn" class="TextS1" style="font-weight: 700;"><span class="trans" tid="t26">login</span>/<span class="trans" tid="t27">register</span></div>
-	</div>
-		
-	<div id="Login2" tabindex="0">
-		<div>
-			<img id="UserAvatarIcon" src="img/left_home_account.svg" onerror="this.onerror=null;this.src='img/left_home_account.svg';" />
-		</div>
-		<div id="UserName" class="TextS1 auto-hide"></div>
-		<div class="PullBtn auto-hide"></div>
-		<!-- Keep the dropdown OUT of .PullBtn: in the collapsed left bar .PullBtn gets
-		     display:none from left_mini.css, which would take this panel down with it
-		     and leave the avatar click doing nothing. It is positioned against
-		     #LoginArea either way, so moving it out does not change its placement. -->
-		<div id="DropdownWrapper" class="DropdownBG">
-			<div class="dropdown-header DropdownHeaderBG">
-				<div class="avatar" id="DropdownAvatar"></div>
-				<div class="user-details">
-					<div class="UserName TextS1" id="DropdownUserName"></div>
-					<div class="UserEmail TextS2" id="DropdownUserEmail"></div>
-				</div>
-			</div>
-			<div class="DropdownFooter">
-				<div class="LogoutIcon"></div>
-				<div class="LogoutBtn TextS2 trans" tid="t50" onClick="OnLogOut()">log out</div>
-			</div>
-			<!-- <textarea id="consoleinfo"></textarea> -->
-		</div>
-		<!-- <div id="LogoutBtn" class="Btn trans" tid="t50" onClick="OnLogOut()">log out</div> -->
-	</div>
-	<!-- //B -->
-	<!-- <div id="NoPluginTip">	
-	    <div id="NoPluginText"><a class="RedFont trans" tid="t76">Please </a><a Class="LinkBtn trans" onClick="BeginDownloadNetworkPlugin()" tid="t77">install</a><a class="RedFont trans" tid="t78"> the network plugin before logging in.</a></div>
-	</div>
-		 -->
-	</div>
+  <div class="BossLeftBrand">
+    <img src="img/boss_emblem.svg" alt="BoSs Studio" />
+    <div class="BossLeftBrandText">
+      <div class="BossLeftName">BoSs Studio</div>
+      <div class="BossLeftSub">Graphite · Local First</div>
+    </div>
+  </div>
 
-	<div id="BtnArea">
-		<div class="TopContainer">
-			<div menu="search" class="BtnItem BtnItemSelected" style="visibility: hidden; height: 0;" onClick="GotoMenu('search')">
-				<div class="BtnIcon "><img class="LeftIcon" src="img/left_library.svg" /></div>
-				<div class="BtnText trans" >Search</div>
-			</div>
-			<div menu="home" class="BtnItem BtnItemSelected" onClick="GotoMenu('home')">
-				<div class="BtnIcon "><img class="LeftIcon" src="img/left_library.svg" /></div>
-				<div class="BtnText trans" tid="t114">Library</div>
-			</div>	
-			<div menu="recent" class="BtnItem" onClick="GotoMenu('recent')">
-				<div class="BtnIcon "><img class="LeftIcon" src="img/left_recent.svg" /></div>
-				<div class="BtnText trans" tid="t35">Recent</div> 
-			</div>	
-			<div menu="online" class="BtnItem" onClick="GotoMenu('online')">
-				<div class="BtnIcon"><img class="LeftIcon" src="img/left_online.svg" /></div>
-				<div class="BtnText trans" tid="t107">Online Models</div> 
-				<div id="OnlineNewTag" class="BtnNewIcon">New</div>
-			</div>			
-			<div menu="makerlab" class="BtnItem" onClick="GotoMenu('makerlab')">
-				<div class="BtnIcon "><img class="LeftIcon" src="img/left_ml.svg" /></div>
-				<div class="BtnText trans" tid="">MakerLab</div>
-				<div id="MakerlabNewTag" class="BtnNewIcon">New</div>
-			</div>
-			<!--y68-->
-			<!-- <div menu="makersupply" class="BtnItem TopDivider" onClick="GotoMenu('makersupply')">
-				<div class="BtnIcon "><img class="LeftIcon" src="img/left_ms.svg" /></div>
-				<div class="BtnText trans" tid="t125">Maker’s Supply</div>
-				<div class="BtnIcon BtnIcon-Right"><img class="RightIcon" src="img/left_link.svg"/></div>
-			</div>	 -->
-		</div>
-		
-		<div class="BottomContainer">
-			<div id="printhistory" menu="printhistory" class="BtnItem TopDivider" onClick="GotoMenu('printhistory')">
-				<div class="BtnIcon "><img class="LeftIcon" src="img/left_ph.svg" /></div>
-				<div class="BtnText trans" tid="t117">Print History</div>
-			</div>		
-			<div menu="manual" class="BtnItem TopDivider" onClick="GotoMenu('manual')">
-				<div class="BtnIcon "><img class="LeftIcon" src="img/left_manual.svg" /></div>
-				<div class="BtnText trans" tid="t87">User Manual</div>
-				<div class="BtnIcon BtnIcon-Right" onClick="OnManualExternalLinkClick(event)"><img class="RightIcon" src="img/left_link.svg"/></div>
-			</div>
-		</div>	
-	</div>
+  <div id="BtnArea">
+    <div class="TopContainer">
+      <div menu="home" class="BtnItem BtnItemSelected" onClick="GotoMenu('home')">
+        <span class="BossNavGlyph"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg></span>
+        <div class="BtnText">Home</div>
+      </div>
+      <div menu="recent" class="BtnItem" onClick="GotoMenu('recent')">
+        <span class="BossNavGlyph"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+        <div class="BtnText">Recent Projects</div>
+      </div>
+      <div menu="marketplaces" class="BtnItem" onClick="GotoMenu('marketplaces')">
+        <span class="BossNavGlyph"><svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05"/><path d="M12 22.08V12"/></svg></span>
+        <div class="BtnText">Marketplaces</div>
+      </div>
+      <div menu="tools" class="BtnItem" onClick="GotoMenu('tools')">
+        <span class="BossNavGlyph"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span>
+        <div class="BtnText">BoSs Tools</div>
+      </div>
+      <div menu="guides" class="BtnItem" onClick="GotoMenu('guides')">
+        <span class="BossNavGlyph"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
+        <div class="BtnText">Guides</div>
+      </div>
+    </div>
+
+    <div class="BottomContainer">
+      <div class="BtnItem" onClick="OpenNativeDeviceTab()">
+        <span class="BossNavGlyph"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/></svg></span>
+        <div class="BtnText">Device Tab</div>
+      </div>
+      <div class="BtnItem" onClick="LaunchBossPowerSuite()">
+        <span class="BossNavGlyph"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
+        <div class="BtnText">Power Suite</div>
+      </div>
+      <div class="BossLocalBadge" title="No QIDI account required. Direct LAN & Tailscale control.">
+        <span class="BossLocalDot"></span>
+        <span>Offline &amp; LAN Ready</span>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="HideBtn" onClick="ChangeLeftWidth()"></div>
-	
 </body>
 </html>

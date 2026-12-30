@@ -193,10 +193,10 @@ wxString CopyrightsDialog::get_html_text()
                 "<font size=\"3\">",
          bgr_clr_str, text_clr_str, text_clr_str,
         _L("License"),
-        _L("QIDI Studio is licensed under "),
+        _L("BoSs Studio is licensed under "),
         "https://www.gnu.org/licenses/agpl-3.0.html",_L("GNU Affero General Public License, version 3"),
         // y7
-        _L("QIDI Studio is based on Bambu Studio by Bambu Lab"),
+        _L("BoSs Studio is based on QIDI Studio, OrcaSlicer, and Bambu Studio"),
         _L("Bambu Studio is based on PrusaSlicer by Prusa Research, which is from Slic3r by Alessandro Ranellucci and the RepRap community"),
         _L("Libraries"),
         _L("This software uses open source components whose copyright and other proprietary rights belong to their respective owners"));
@@ -311,8 +311,8 @@ AboutDialog::AboutDialog()
         #endif
         version_font.SetPointSize(FromDIP(16));
         version->SetFont(version_font);
-        version->SetForegroundColour(wxColour("#FFFFFD"));
-        version->SetBackgroundColour(wxColour("#303ab2"));
+        version->SetForegroundColour(wxColour("#E8EAED"));
+        version->SetBackgroundColour(wxColour("#151619"));
         vesizer->Add(version, 0, wxALL | wxALIGN_CENTER_HORIZONTAL, FromDIP(5));
 #if QDT_INTERNAL_TESTING
         wxString plugin_version = wxString::Format("Plugin Version: %s", wxGetApp().getAgent() ? wxGetApp().getAgent()->get_version() : "");
@@ -336,7 +336,7 @@ AboutDialog::AboutDialog()
 
     std::vector<wxString> text_list;
     // y7
-    text_list.push_back(_L("QIDI Studio is based on Bambu Studio by Bambu Lab."));
+    text_list.push_back(_L("BoSs Studio is customized for QIDI Q2 Combo & open Klipper/Moonraker workflows, based on QIDI Studio, OrcaSlicer, and Bambu Studio."));
     text_list.push_back(_L("Bambu Studio is based on PrusaSlicer by PrusaResearch and SuperSlicer by Merill(supermerill)."));
     text_list.push_back(_L("PrusaSlicer is originally based on Slic3r by Alessandro Ranellucci."));
     text_list.push_back(_L("Slic3r was created by Alessandro Ranellucci with the help of many other contributors."));

@@ -2969,7 +2969,9 @@ void WebViewPanel::SwitchWebContent(std::string modelname, int refresh)
         SetWebviewShow("printhistory", false);
         SetWebviewShow("makerlab", false);
 
-    } else if (modelname.compare("home") == 0 || modelname.compare("recent") == 0 ) {
+    } else if (modelname.compare("home") == 0 || modelname.compare("recent") == 0 ||
+               modelname.compare("marketplaces") == 0 || modelname.compare("tools") == 0 ||
+               modelname.compare("guides") == 0) {
         if (!m_browser) return;
 		if (!m_browser->GetCurrentURL().Contains("home.html")) {
             //y83

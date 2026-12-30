@@ -8119,6 +8119,10 @@ void PartPlateList::init_bed_type_info(const VendorProfile::PrinterModel *printe
 	bed_texture_info[btPEI].parts.push_back(pei_part2);
 	bed_texture_info[bt3DEffect].parts.push_back(effect_part1);
 	bed_texture_info[bt3DEffect].parts.push_back(effect_part2);
+	bed_texture_info[btPEODiamond].parts.push_back(effect_part1);
+	bed_texture_info[btPEODiamond].parts.push_back(effect_part2);
+	bed_texture_info[btPETCarbon].parts.push_back(effect_part1);
+	bed_texture_info[btPETCarbon].parts.push_back(effect_part2);
 	bed_texture_info[btPTE].parts.push_back(pte_part1);
 	bed_texture_info[btPTE].parts.push_back(pte_part2);
 

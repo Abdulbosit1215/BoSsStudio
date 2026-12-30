@@ -1105,7 +1105,7 @@ static void generic_exception_handle()
         // and terminate the app so it is at least certain to happen now.
         BOOST_LOG_TRIVIAL(error) << boost::format("std::bad_alloc exception: %1%") % ex.what();
         flush_logs();
-        wxString errmsg = wxString::Format(_L("QIDIStudio will terminate because of running out of memory."
+        wxString errmsg = wxString::Format(_L("BoSs Studio will terminate because of running out of memory."
                                               "It may be a bug. It will be appreciated if you report the issue to our team."));
         wxMessageBox(errmsg + "\n\n" + wxString(ex.what()), _L("Fatal error"), wxOK | wxICON_ERROR);
 
@@ -1114,7 +1114,7 @@ static void generic_exception_handle()
      } catch (const boost::io::bad_format_string& ex) {
         BOOST_LOG_TRIVIAL(error) << boost::format("Uncaught exception: %1%") % ex.what();
         flush_logs();
-        wxString errmsg = _L("QIDIStudio will terminate because of a localization error. "
+        wxString errmsg = _L("BoSs Studio will terminate because of a localization error. "
                              "It will be appreciated if you report the specific scenario this issue happened.");
         wxMessageBox(errmsg + "\n\n" + wxString(ex.what()), _L("Critical error"), wxOK | wxICON_ERROR);
         std::terminate();
@@ -1122,7 +1122,7 @@ static void generic_exception_handle()
     } catch (const std::exception& ex) {
         BOOST_LOG_TRIVIAL(error) << boost::format("Uncaught exception: %1%") % ex.what();
         flush_logs();
-        wxLogError(format_wxstr(_L("QIDIStudio got an unhandled exception: %1%"), ex.what()));
+        wxLogError(format_wxstr(_L("BoSs Studio got an unhandled exception: %1%"), ex.what()));
         throw;
     }
 //#endif
@@ -4886,6 +4886,11 @@ void GUI_App::ShowDownNetPluginDlg(bool post_login)
 
 void GUI_App::ShowUserLogin(bool show)
 {
+#if !QDT_RELEASE_TO_PUBLIC
+    // BoSs Studio: Local-first workflow — never pop up QIDI cloud login dialogs.
+    boost::ignore_unused(show);
+    return;
+#else
     // QDS: User Login Dialog
     if (show) {
         try {
@@ -4904,6 +4909,7 @@ void GUI_App::ShowUserLogin(bool show)
         if (login_dlg)
             login_dlg->EndModal(wxID_OK);
     }
+#endif
 }
 
 //y
@@ -6104,6 +6110,31 @@ std::string GUI_App::handle_web_request(std::string cmd, WebRequestSource source
 
                     if (mainframe && mainframe->m_webview) { mainframe->m_webview->SwitchLeftMenu(strMenu); }
                 }
+            }
+            else if (command_str.compare("boss_open_device_tab") == 0) {
+                CallAfter([this] {
+                    if (mainframe) {
+                        mainframe->select_tab(MainFrame::tpMonitor);
+                    }
+                });
+            }
+            else if (command_str.compare("boss_launch_power_suite") == 0) {
+                CallAfter([this] {
+                    wxString bat = from_u8(resources_dir() + "/../boss_tools/launch_boss_suite.bat");
+                    bat.Replace("/", "\\");
+                    if (wxFileExists(bat)) {
+                        wxExecute(wxString::Format("cmd /c start \"\" \"%s\"", bat), wxEXEC_ASYNC | wxEXEC_HIDE_CONSOLE);
+                    } else {
+                        wxLaunchDefaultBrowser(wxT("http://127.0.0.1:17420/"));
+                    }
+                });
+            }
+            else if (command_str.compare("boss_open_calibration_tab") == 0) {
+                CallAfter([this] {
+                    if (mainframe) {
+                        mainframe->select_tab(MainFrame::tpCalibration);
+                    }
+                });
             }
             else if (command_str.compare("homepage_makerlab_get") == 0) {
                 CallAfter([this] {

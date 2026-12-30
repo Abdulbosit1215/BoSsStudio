@@ -2,678 +2,652 @@
 <html>
 <head>
 <meta charset="utf-8">
-<!-- Scripts may only come from the bundled resources. This page renders user-controlled file names,
-     so an injected handler must not be able to pull code in from a remote host. That is what the
-     source list buys us, and it is the part that matters: no remote origin in script-src means an
-     injected handler has nowhere to fetch a payload from, and connect-src 'none' keeps it from
-     exfiltrating anything either.
-
-     'unsafe-eval' has to stay. The host drives this page from C++ via
-     -[WKWebView evaluateJavaScript:] (WebView::RunScript). WebKit before macOS 26 charges that
-     injection against the page's own script-src, so a policy without 'unsafe-eval' makes every
-     host-to-page push fail SILENTLY - no console error, nothing. The home page is almost entirely
-     host-driven (recent-file list, Online Models / MakerLab menu entries, print history), so
-     dropping it leaves a home page with dead buttons and half its menu missing on macOS <= 15
-     while Windows (ICoreWebView2::ExecuteScript, not CSP-checked) and macOS 26 look fine.
-
-     Still keep page code out of the eval forms - setTimeout()/setInterval() handed a string,
-     eval(), new Function(), $.getScript(). Nothing here needs them. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: blob: https: http:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: data: blob: https: http:; connect-src 'self' http://127.0.0.1:17425 http://127.0.0.1:17420; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'" />
 <meta http-equiv="Cache-Control" content="max-age=7200" />
-<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport" />	
-<title>homepage</title>
-<link rel="stylesheet" type="text/css" href="./css/common.css" />	
-<link rel="stylesheet" type="text/css" href="./css/rightcommon.css" />		
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport" />
+<title>BoSs Studio Home</title>
+<link rel="stylesheet" type="text/css" href="./css/common.css" />
+<link rel="stylesheet" type="text/css" href="./css/rightcommon.css" />
 <link rel="stylesheet" type="text/css" href="./css/recent.css" />
-<link rel="stylesheet" type="text/css" href="./css/online.css" />
-<link rel="stylesheet" type="text/css" href="./css/manual.css" />	
 <link rel="stylesheet" type="text/css" href="./css/home.css" />
-<link rel="stylesheet" type="text/css" href="./css/dark.css" />	
+<link rel="stylesheet" type="text/css" href="./css/dark.css" />
+<style>
+  :root {
+    --bg: #151619;
+    --panel: #1C1E22;
+    --toolbar: #202226;
+    --viewport: #24272C;
+    --input: #292C31;
+    --border: #36393F;
+    --selected: #3D424A;
+    --text: #E8EAED;
+    --muted: #9CA3AF;
+    --silver: #D1D5DB;
+    --silver-hover: #F1F3F5;
+    --silver-ink: #151619;
+    --ok: #22C55E;
+    --warn: #F59E0B;
+  }
+  html, body {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    overflow-x: hidden;
+  }
+  * { box-sizing: border-box; }
+
+  /* Top Action + Marketplace Search Bar */
+  #MenuArea {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 24px !important;
+    background: var(--toolbar) !important;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    width: 100% !important;
+    height: auto !important;
+    margin: 0 !important;
+  }
+  #MenuBtnBlock {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .BossBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--input);
+    color: var(--text);
+    white-space: nowrap;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .BossBtn:hover { background: var(--selected); border-color: #4B5058; }
+  .BossBtnPrimary {
+    background: var(--silver);
+    color: var(--silver-ink);
+    border-color: var(--silver);
+  }
+  .BossBtnPrimary:hover { background: var(--silver-hover); border-color: var(--silver-hover); }
+  .BossBtnSm { height: 28px; padding: 0 10px; font-size: 12px; }
+
+  .BossSearchWrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    max-width: 520px;
+  }
+  .BossSelect {
+    height: 34px;
+    background: var(--input);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0 10px;
+    font-size: 12px;
+    outline: none;
+  }
+  .BossSelect:focus { border-color: var(--silver); }
+  .BossSearchInput {
+    flex: 1;
+    height: 34px;
+    background: var(--input);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0 12px;
+    font-size: 13px;
+    outline: none;
+  }
+  .BossSearchInput:focus { border-color: var(--silver); }
+  .BossSearchInput::placeholder { color: var(--muted); }
+
+  /* Content Container */
+  .BossPage {
+    padding: 20px 24px 36px;
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .BossView { display: none; }
+  .BossView.active { display: flex; flex-direction: column; gap: 20px; }
+
+  /* Hero */
+  .BossHero {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px 22px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .BossHeroLeft { display: flex; align-items: center; gap: 16px; }
+  .BossHeroLogo {
+    width: 52px;
+    height: 52px;
+    padding: 8px;
+    border-radius: 6px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+  }
+  .BossHeroTitle { font-size: 20px; font-weight: 700; color: var(--text); letter-spacing: 0.01em; }
+  .BossHeroTitle span { color: var(--muted); font-weight: 400; letter-spacing: 0.14em; font-size: 15px; margin-left: 6px; }
+  .BossHeroSub { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+  .BossTagRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .BossTag {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 4px;
+    background: var(--input); border: 1px solid var(--border); color: var(--text);
+  }
+  .BossTagOk { border-color: rgba(34,197,94,0.45); color: #86EFAC; background: rgba(34,197,94,0.08); }
+  .BossActionsRow { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Section Headers */
+  .BossSecHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .BossSecTitle {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 0.01em;
+  }
+  .BossSecSub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .BossLinkBtn {
+    font-size: 12px;
+    color: var(--silver);
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 4px 6px;
+  }
+  .BossLinkBtn:hover { text-decoration: underline; }
+
+  /* Grids & Cards */
+  .BossGrid5 { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .BossGrid4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 12px; }
+  .BossGrid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+
+  .BossCard {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 15px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .BossCard:hover { background: var(--toolbar); border-color: #6B7280; }
+  .BossCardStatic { cursor: default; }
+  .BossCardStatic:hover { background: var(--panel); border-color: var(--border); }
+  .BossCardTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .BossCardBadge {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 3px;
+    background: var(--input); border: 1px solid var(--border); color: var(--muted);
+  }
+  .BossCardTitle { font-size: 14px; font-weight: 600; color: var(--text); }
+  .BossCardDesc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+  .BossCardFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+
+  /* Fleet Live Strip */
+  .BossFleetCard {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .BossFleetMeta { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); }
+  .BossDot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .BossDot.online { background: var(--ok); }
+  .BossDot.warn { background: var(--warn); }
+
+  /* Recent Files Override */
+  #MiniFileList, #FileList {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 12px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  .FileItem {
+    width: 100% !important;
+    margin: 0 !important;
+    background: var(--panel) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 6px !important;
+    padding: 10px !important;
+    position: relative;
+    cursor: pointer;
+  }
+  .FileItem:hover { background: var(--toolbar) !important; border-color: #6B7280 !important; }
+  .FileImg {
+    width: 100% !important;
+    height: 120px !important;
+    background: var(--viewport) !important;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+  }
+  .FileImg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .FileName { font-size: 12.5px !important; font-weight: 600; color: var(--text) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .FileDate { font-size: 11px !important; color: var(--muted) !important; margin-top: 2px; }
+  .BossEmptyRecent {
+    grid-column: 1 / -1;
+    background: var(--panel);
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 22px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  /* Quick Chips */
+  .BossChipRow { display: flex; flex-wrap: wrap; gap: 8px; }
+  .BossChip {
+    background: var(--input);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .BossChip:hover { background: var(--selected); border-color: var(--silver); }
+
+  /* Plate Specs Table */
+  .BossTable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .BossTable th, .BossTable td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .BossTable th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+  .BossTable td { color: var(--text); }
+
+  /* Recent Context Menu */
+  #recnet_context_menu {
+    background: var(--toolbar) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 4px;
+    color: var(--text) !important;
+  }
+  .CT_Item { color: var(--text) !important; }
+  .CT_Item:hover { background: var(--selected) !important; }
+</style>
 
 <script type="text/javascript" src="../include/jquery-2.1.1.min.js"></script>
 <script type="text/javascript" src="../include/json2.js"></script>
 <script type="text/javascript" src="../include/purify.min.js"></script>
-<script type="text/javascript" src="../include/globalapi.js"></script>	
-
-<script type="text/javascript" src="../data/text.js"></script>		
+<script type="text/javascript" src="../include/globalapi.js"></script>
+<script type="text/javascript" src="../data/text.js"></script>
 <script type="text/javascript" src="js/home.js"></script>
-<!--<script type="text/javascript" src="js/test.js"></script>-->
 </head>
 <body class="ZScrol" onLoad="OnHomeInit()">
 
-	<!----------Project Menu---------->
-	<div id="MenuArea">
-		<div id="MenuBtnBlock">
-			<div class="Menu_Btn Btn_White" onClick="OnClickOpenProject()">
-				<img src="img/project_open.svg" /><span class="trans" tid='t33'>Open Project</span>
-			</div>
-			<div class="Menu_Btn Btn_Green" onClick="OnClickNewProject()">
-				<img src="img/project_new.svg" /><span class="trans" tid='t32'>Create new project</span>
-			</div>
-		</div>		
-	    <div id="HotModel_Search_Bar" class="searchBar">
-		    <div id="HotModel_Search_Btn" class="searchBtn">
-			    <img src="img/search.svg" />
-			</div>			
-			<div id="HotModel_Search_InputArea" class="searchInputArea">
-				<input id="HotModel_Search_Input" class="searchInput" maxlength="1000" placeholder="" />
-			</div>
-		</div>				
-	</div>
-	
-	
-	<div id="HomeFullArea">
+  <!-- Persistent Top Command Bar -->
+  <div id="MenuArea">
+    <div id="MenuBtnBlock">
+      <button type="button" class="BossBtn BossBtnPrimary" onClick="OnClickNewProject()">+ New Project</button>
+      <button type="button" class="BossBtn" onClick="OnClickOpenProject()">Open 3MF / STL</button>
+      <button type="button" class="BossBtn" onClick="BossOpenDeviceTab()">Device Tab</button>
+    </div>
+    <div class="BossSearchWrap">
+      <select id="BossMarketSelect" class="BossSelect" aria-label="Marketplace">
+        <option value="makerworld">MakerWorld</option>
+        <option value="printables">Printables</option>
+        <option value="thingiverse">Thingiverse</option>
+        <option value="thangs">Thangs</option>
+        <option value="cults3d">Cults3D</option>
+      </select>
+      <input id="HotModel_Search_Input" class="BossSearchInput" maxlength="500" placeholder="Search 3D models across marketplaces..." />
+      <button type="button" class="BossBtn" onClick="OnBossMarketplaceSearch()">Search</button>
+    </div>
+  </div>
 
-	<!----------BoSs Studio Smoked-Glass Welcome Command Bar---------->
-	<div id="BossHeroBanner">
-		<div class="BossHeroLeft">
-			<img class="BossHeroLogo" src="img/boss_emblem.svg" alt="BoSs Studio" />
-			<div>
-				<div class="BossHeroTitle">BoSs <span class="BossHeroAccent">STUDIO</span></div>
-				<div class="BossHeroSub">QIDI Q2 Combo &mdash; PET Carbon &amp; PEO Diamond Edition</div>
-				<div class="BossTagRow">
-					<span class="BossTag BossTagLive">QIDI Box Offline Unlocked</span>
-					<span class="BossTag">Tailscale Remote Ready</span>
-					<span class="BossTag">5 Model Marketplaces</span>
-				</div>
-			</div>
-		</div>
-		<div class="BossPillRow">
-			<div class="BossPill BossPillPrimary" onClick="OnClickNewProject()">+ New Plate</div>
-			<div class="BossPill" onClick="OnClickOpenProject()">Open 3MF / STL</div>
-			<div class="BossPill" onClick="SwtichLeftMenu('online')">Model Marketplaces</div>
-			<div class="BossPill" onClick="SwtichLeftMenu('recent')">Recent Prints</div>
-		</div>
-	</div>
-	
-	<!----------Recent open---------->
-	<div id="MiniRecentFileArea">
-		<div class="Title_Bar">
-		  <div class="Title_Left_Area">
-			<img class="TitleSmallIcon" src="./img/t2.svg" />
-		    <div id="HotModelTitle" class="Content-Title trans TextS1" tid="t35">Recent Files</div>
-		  </div>
-		  <div class="Right_Title_More TextS1" onClick="SwtichLeftMenu('recent')"><span class="trans" tid="t108">MORE</span> ></div>
-		</div>
-		<div id="MiniFileList" class="SingleGuideBar">
-<!--		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate TextS2">2021/12/27 09:22</div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate TextS2">2021/12/27 09:22</div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate TextS2">2021/12/27 09:22</div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate TextS2">2021/12/27 09:22</div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate TextS2">2021/12/27 09:22</div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate TextS2">2021/12/27 09:22</div>
-			</div>	-->		
-		</div>
-	</div>
-	
-	<!----------Online Models--------->
-	<div id="HotModelArea">
-		<div id="Online_Models_Bar" class="Title_Bar">
-		  <div class="Title_Left_Area">
-			<img class="TitleSmallIcon" src="./img/fire.svg" />
-		    <div class="Content-Title trans TextS1" tid="t107">Online Models</div>
-		  </div>
-		  <div class="Right_Title_More TextS1" onClick="SwtichLeftMenu('online')"><span class="trans" tid="t108">MORE</span> ></div>
-		</div>
-		<div  id="ForU_Models_Bar" class="Title_Bar">
-		  <div class="Title_Left_Area">
-			<img class="TitleSmallIcon" src="./img/foru.svg" />
-		    <div class="Content-Title trans TextS1" tid="t107">Online Models</div>
-		  </div>
-		  <div class="Right_Title_More TextS1" onClick="SwtichLeftMenu('online')"><span class="trans" tid="t108">MORE</span> ></div>
-		</div>
-		<div id="HotModelList" class="SingleGuideBar">
-<!--			<div class="HotModelPiece GuideBlock" onClick="OpenOneStaffPickModel(1)">
-				<div class="HotModel_PrevBlock">
-					<img class="HotModel_PrevImg" src="img/a.jpg" />
-				</div>
-				<div class="HotModel_Designer_Info">
-				  <div class="HotModel_Author_HeadIcon">
-				    <img src="img/a.jpg" />
-				  </div>
-				  <div class="HotModel_Right_1">
-				    <div class="HotModel_Name TextS1">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</div>
-				    <div class="HotModel_Right_1_2">
-				      <div class="HotModel_Author_Name TextS2">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaaaa</div>
-				      <div class="HotModel_click_info TextS2">
-				        <div class="Model_Click_Number"><img src="img/zan.svg"><span>1.7m</span></div>
-				        <div class="Model_Click_Number"><img src="img/xia.svg"><span>2.8k</span></div>
-					  </div>
-				    </div>
-				  </div>
-				</div>
-			</div>
-			<div class="HotModelPiece GuideBlock" onClick="OpenOneStaffPickModel(1)">
-				<div class="HotModel_PrevBlock">
-					<img class="HotModel_PrevImg" src="img/a.jpg" />
-				</div>
-				<div class="HotModel_Designer_Info">
-				  <div class="HotModel_Author_HeadIcon">
-				    <img src="img/a.jpg" />
-				  </div>
-				  <div class="HotModel_Right_1">
-				    <div class="HotModel_Name TextS1">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</div>
-				    <div class="HotModel_Right_1_2">
-				      <div class="HotModel_Author_Name TextS2">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaaaa</div>
-				      <div class="HotModel_click_info TextS2">
-				        <div class="Model_Click_Number"><img src="img/zan.svg"><span>1.7m</span></div>
-				        <div class="Model_Click_Number"><img src="img/xia.svg"><span>2.8k</span></div>
-					  </div>
-				    </div>
-				  </div>
-				</div>
-			</div>
-			<div class="HotModelPiece GuideBlock" onClick="OpenOneStaffPickModel(1)">
-				<div class="HotModel_PrevBlock">
-					<img class="HotModel_PrevImg" src="img/a.jpg" />
-				</div>
-				<div class="HotModel_Designer_Info">
-				  <div class="HotModel_Author_HeadIcon">
-				    <img src="img/a.jpg" />
-				  </div>
-				  <div class="HotModel_Right_1">
-				    <div class="HotModel_Name TextS1">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</div>
-				    <div class="HotModel_Right_1_2">
-				      <div class="HotModel_Author_Name TextS2">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaaaa</div>
-				      <div class="HotModel_click_info TextS2">
-				        <div class="Model_Click_Number"><img src="img/zan.svg"><span>1.7m</span></div>
-				        <div class="Model_Click_Number"><img src="img/xia.svg"><span>2.8k</span></div>
-					  </div>
-				    </div>
-				  </div>
-				</div>
-			</div>
-			<div class="HotModelPiece GuideBlock" onClick="OpenOneStaffPickModel(1)">
-				<div class="HotModel_PrevBlock">
-					<img class="HotModel_PrevImg" src="img/a.jpg" />
-				</div>
-				<div class="HotModel_Designer_Info">
-				  <div class="HotModel_Author_HeadIcon">
-				    <img src="img/a.jpg" />
-				  </div>
-				  <div class="HotModel_Right_1">
-				    <div class="HotModel_Name TextS1">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</div>
-				    <div class="HotModel_Right_1_2">
-				      <div class="HotModel_Author_Name TextS2">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaaaa</div>
-				      <div class="HotModel_click_info TextS2">
-				        <div class="Model_Click_Number"><img src="img/zan.svg"><span>1.7m</span></div>
-				        <div class="Model_Click_Number"><img src="img/xia.svg"><span>2.8k</span></div>
-					  </div>
-				    </div>
-				  </div>
-				</div>
-			</div>
-			<div class="HotModelPiece GuideBlock" onClick="OpenOneStaffPickModel(1)">
-				<div class="HotModel_PrevBlock">
-					<img class="HotModel_PrevImg" src="img/a.jpg" />
-				</div>
-				<div class="HotModel_Designer_Info">
-				  <div class="HotModel_Author_HeadIcon">
-				    <img src="img/a.jpg" />
-				  </div>
-				  <div class="HotModel_Right_1">
-				    <div class="HotModel_Name TextS1">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</div>
-				    <div class="HotModel_Right_1_2">
-				      <div class="HotModel_Author_Name TextS2">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaaaa</div>
-				      <div class="HotModel_click_info TextS2">
-				        <div class="Model_Click_Number"><img src="img/zan.svg"><span>1.7m</span></div>
-				        <div class="Model_Click_Number"><img src="img/xia.svg"><span>2.8k</span></div>
-					  </div>
-				    </div>
-				  </div>
-				</div>
-			</div>
-			<div class="HotModelPiece GuideBlock" onClick="OpenOneStaffPickModel(1)">
-				<div class="HotModel_PrevBlock">
-					<img class="HotModel_PrevImg" src="img/a.jpg" />
-				</div>
-				<div class="HotModel_Designer_Info">
-				  <div class="HotModel_Author_HeadIcon">
-				    <img src="img/a.jpg" />
-				  </div>
-				  <div class="HotModel_Right_1">
-				    <div class="HotModel_Name TextS1">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</div>
-				    <div class="HotModel_Right_1_2">
-				      <div class="HotModel_Author_Name TextS2">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaaaa</div>
-				      <div class="HotModel_click_info TextS2">
-				        <div class="Model_Click_Number"><img src="img/zan.svg"><span>1.7m</span></div>
-				        <div class="Model_Click_Number"><img src="img/xia.svg"><span>2.8k</span></div>
-					  </div>
-				    </div>
-				  </div>
-				</div>
-			</div>
-			<div class="HotModelPiece GuideBlock" onClick="OpenOneStaffPickModel(1)">
-				<div class="HotModel_PrevBlock">
-					<img class="HotModel_PrevImg" src="img/a.jpg" />
-				</div>
-				<div class="HotModel_Designer_Info">
-				  <div class="HotModel_Author_HeadIcon">
-				    <img src="img/a.jpg" />
-				  </div>
-				  <div class="HotModel_Right_1">
-				    <div class="HotModel_Name TextS1">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</div>
-				    <div class="HotModel_Right_1_2">
-				      <div class="HotModel_Author_Name TextS2">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxaaaaaaaaaaaaa</div>
-				      <div class="HotModel_click_info TextS2">
-				        <div class="Model_Click_Number"><img src="img/zan.svg"><span>1.7m</span></div>
-				        <div class="Model_Click_Number"><img src="img/xia.svg"><span>2.8k</span></div>
-					  </div>
-				    </div>
-				  </div>
-				</div>
-			</div>	-->		
-		</div>
-	</div>		
-	
-	<!----------Makerlab--------->
-	<div id="MakerlabArea">
-		<div id="RecentTitleBlock">
-			<div id="Recent_LEFT_Title">
-			<img class="TitleSmallIcon" src="./img/ml.svg" />
-		    <div id="RecentTitle" class="Content-Title trans TextS1" tid="">MakerLab</div>
-			</div>
-            <div class="Right_Title_More TextS1" onClick="SwtichLeftMenu('makerlab')"><span class="trans" tid="t108">MORE</span> ></div>	
-		</div>
-		<div id="LabList" class="SingleGuideBar">
-<!--		    
-			<div class="MakerlabItem GuideBlock" onClick="OnOpenOneMakerlab('aaaa')" >
-				<div class="MakerlabImg"><img src="img/ml1.jpg"/></div>
-				<div class="MakerlabTextBlock">
-				<div class="MakerlabName">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabDesc">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabAuthor">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				</div>
-			</div>
-		    <div class="MakerlabItem GuideBlock" onClick="OnOpenOneMakerlab('aaaa')" >
-				<div class="MakerlabImg"><img src="img/ml1.jpg"/></div>
-				<div class="MakerlabTextBlock">
-				<div class="MakerlabName">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabDesc">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabAuthor">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				</div>
-			</div>
-		    <div class="MakerlabItem GuideBlock" onClick="OnOpenOneMakerlab('aaaa')" >
-				<div class="MakerlabImg"><img src="img/ml1.jpg"/></div>
-				<div class="MakerlabTextBlock">
-				<div class="MakerlabName">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabDesc">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabAuthor">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				</div>
-			</div>
-		    <div class="MakerlabItem GuideBlock" onClick="OnOpenOneMakerlab('aaaa')" >
-				<div class="MakerlabImg"><img src="img/ml1.jpg"/></div>
-				<div class="MakerlabTextBlock">
-				<div class="MakerlabName">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabDesc">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabAuthor">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				</div>
-			</div>
-		    <div class="MakerlabItem GuideBlock" onClick="OnOpenOneMakerlab('aaaa')" >
-				<div class="MakerlabImg"><img src="img/ml1.jpg"/></div>
-				<div class="MakerlabTextBlock">
-				<div class="MakerlabName">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabDesc">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabAuthor">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				</div>
-			</div>
-		    <div class="MakerlabItem GuideBlock" onClick="OnOpenOneMakerlab('aaaa')" >
-				<div class="MakerlabImg"><img src="img/ml1.jpg"/></div>
-				<div class="MakerlabTextBlock">
-				<div class="MakerlabName">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabDesc">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				<div class="MakerlabAuthor">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-				</div>
-			</div>	
-			-->		
-		</div>
-	</div>	
-	<!-------------Print History-------------->
-	<div id="PrintHistoryArea">
-		<div id="PrintHistory_Bar" class="Title_Bar">
-		  <div class="Title_Left_Area">
-			<img class="TitleSmallIcon" src="./img/ph.svg" />
-		    <div class="Content-Title trans TextS1" tid="t117">Print History</div>
-			<img id="PrintHistory_Refresh_Btn" src="img/refresh.svg" onClick="SendMsg_GetPrintHistory()" />
-		  </div>
-		  <div class="Right_Title_More TextS1" onClick="SwtichLeftMenu('printhistory')"><span class="trans" tid="t108">MORE</span> ></div>
-		</div>	
-		
-		<div id="PrintHistoryList" class="SingleGuideBar">
+  <div class="BossPage">
 
-<!--			<div class="PrintHistoryItem GuideBlock" onClick="OnOpenPrintHistory(0)" >
-				<div class="PrintHistoryImg"><img src="img/ml1.jpg"/></div>
-				<div class="PrintHistoryTextBlock">
-					<div class="PrintHistoryName TextS1">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-					<div class="PrintHistory_Line2">
-						<img src="img/time.svg" /><span class="PH_PrintTime TextS2">999.5h</span>
-						<img src="img/device.svg" /><span class="PH_DeviceName TextS2">XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX</span>
-					</div>
-					<div class="PrintHistoryInfo">
-						<div class="PrintHistoryPlate TextS2">
-							<div class="PH_PlateName"><span tid="t123" class="trans"></span>&nbsp;1<span title="t124" class="trans"></span></div>
-							<div class="PH_PrintDate">(2022/07/22 21:11)</div>
-						</div>
-						<div class="PrintHistoryStatus PH_Status_Printing TextS2 trans" tid="t118">Printing</div>
-					</div>
-				</div>
-				<div class="PH_Gcode_Icon">Gcode</div>
-			</div>		
-			<div class="PrintHistoryItem GuideBlock" onClick="OnOpenPrintHistory(0)" >
-				<div class="PrintHistoryImg"><img src="img/ml1.jpg"/></div>
-				<div class="PrintHistoryTextBlock">
-					<div class="PrintHistoryName TextS1">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-					<div class="PrintHistory_Line2">
-						<img src="img/time.svg" /><span class="PH_PrintTime TextS2">999.5h</span>
-						<img src="img/device.svg" /><span class="PH_DeviceName TextS2">XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX</span>
-					</div>
-					<div class="PrintHistoryInfo">
-						<div class="PrintHistoryPlate TextS2">
-							<div class="PH_PlateName"><span tid="t123" class="trans"></span>&nbsp;1<span title="t124" class="trans"> - xxxxxxxxxxxxx</span></div>
-							<div class="PH_PrintDate">(2022/07/22 21:11)</div>
-						</div>
-						<div class="PrintHistoryStatus PH_Status_Success TextS2 trans" tid="t119">Success</div>
-					</div>
-				</div>
-				<div class="PH_Gcode_Icon">Gcode</div>
-			</div>		
-			<div class="PrintHistoryItem GuideBlock" onClick="OnOpenPrintHistory(0)" >
-				<div class="PrintHistoryImg"><img src="img/ml1.jpg"/></div>
-				<div class="PrintHistoryTextBlock">
-					<div class="PrintHistoryName TextS1">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-					<div class="PrintHistory_Line2">
-						<img src="img/time.svg" /><span class="PH_PrintTime TextS2">999.5h</span>
-						<img src="img/device.svg" /><span class="PH_DeviceName TextS2">XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX</span>
-					</div>
-					<div class="PrintHistoryInfo">
-						<div class="PrintHistoryPlate TextS2">
-							<div class="PH_PlateName"><span tid="t123" class="trans"></span>&nbsp;1<span title="t124" class="trans"></span></div>
-							<div class="PH_PrintDate">(2022/07/22 21:11)</div>
-						</div>
-						<div class="PrintHistoryStatus PH_Status_Fail TextS2 trans" tid="t120">Canceled</div>
-					</div>
-				</div>
-				<div class="PH_Gcode_Icon">Gcode</div>
-			</div>		
-			<div class="PrintHistoryItem GuideBlock" onClick="OnOpenPrintHistory(0)" >
-				<div class="PrintHistoryImg"><img src="img/ml1.jpg"/></div>
-				<div class="PrintHistoryTextBlock">
-					<div class="PrintHistoryName TextS1">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-					<div class="PrintHistory_Line2">
-						<img src="img/time.svg" /><span class="PH_PrintTime TextS2">999.5h</span>
-						<img src="img/device.svg" /><span class="PH_DeviceName TextS2">XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX</span>
-					</div>
-					<div class="PrintHistoryInfo">
-						<div class="PrintHistoryPlate TextS2">
-							<div class="PH_PlateName"><span tid="t123" class="trans"></span>&nbsp;1<span title="t124" class="trans"></span></div>
-							<div class="PH_PrintDate">(2022/07/22 21:11)</div>
-						</div>
-						<div class="PrintHistoryStatus PH_Status_Printing TextS2 trans" tid="t118">Printing</div>
-					</div>
-				</div>
-				<div class="PH_Gcode_Icon">Gcode</div>
-			</div>		
-			<div class="PrintHistoryItem GuideBlock" onClick="OnOpenPrintHistory(0)" >
-				<div class="PrintHistoryImg"><img src="img/ml1.jpg"/></div>
-				<div class="PrintHistoryTextBlock">
-					<div class="PrintHistoryName TextS1">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-					<div class="PrintHistory_Line2">
-						<img src="img/time.svg" /><span class="PH_PrintTime TextS2">999.5h</span>
-						<img src="img/device.svg" /><span class="PH_DeviceName TextS2">XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX</span>
-					</div>
-					<div class="PrintHistoryInfo">
-						<div class="PrintHistoryPlate TextS2">
-							<div class="PH_PlateName">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-							<div class="PH_PrintDate">(2022/07/22 21:11)</div>
-						</div>
-						<div class="PrintHistoryStatus PH_Status_Printing TextS2 trans" tid="t118">Printing</div>
-					</div>
-				</div>
-				<div class="PH_Gcode_Icon">Gcode</div>
-			</div>		
-			<div class="PrintHistoryItem GuideBlock" onClick="OnOpenPrintHistory(0)" >
-				<div class="PrintHistoryImg"><img src="img/ml1.jpg"/></div>
-				<div class="PrintHistoryTextBlock">
-					<div class="PrintHistoryName TextS1">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</div>
-					<div class="PrintHistory_Line2">
-						<img src="img/time.svg" /><span class="PH_PrintTime TextS2">999.5h</span>
-						<img src="img/device.svg" /><span class="PH_DeviceName TextS2">XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX</span>
-					</div>
-					<div class="PrintHistoryInfo">
-						<div class="PrintHistoryPlate TextS2">
-							<div class="PH_PlateName"><span tid="t123" class="trans"></span>&nbsp;1<span title="t124" class="trans"></span></div>
-							<div class="PH_PrintDate">(2022/07/22 21:11)</div>
-						</div>
-						<div class="PrintHistoryStatus PH_Status_Printing TextS2 trans" tid="t118">Printing</div>
-					</div>
-				</div>
-				<div class="PH_Gcode_Icon">Gcode</div>
-			</div>	-->				
+    <!-- ==================== VIEW 1: HOME COMMAND CENTER ==================== -->
+    <div id="HomeFullArea" class="BossView active">
 
-		</div>
-	</div>	
-	</div>
-	
-	<!----------Recent Context Menu--------->
-	<div id="recnet_context_menu">
-		<div id="CT_Delete_Bar" class="CT_Item" onClick="OnDeleteRecentFile()">
-			<div class="CT_Icon CT_Delete"></div>
-			<div class="CT_Text trans" tid="t88">clear</div>
-		</div>
-		<div id="CT_Folder_Bar" class="CT_Item " onClick="OnExploreRecentFile()" >
-			<div class="CT_Icon CT_Explore"></div>
-			<div class="CT_Text trans" tid="t89">open in explorer </div>
-		</div>				
-    </div>	
-	
-	
-	<!----------Recent File Full Area--------->
-	<div id="RecentFileArea">
-		<div id="RecentTitleBlock">
-			<div id="Recent_LEFT_Title">
-				<img class="TitleSmallIcon" src="./img/t2.svg" />
-		    	<div id="RecentTitle" class="Content-Title trans TextS1" tid="t35">Recently opened</div>
-			</div>
-			<div id="Right_Title_Block">
-				<div id="Menu_Batch" class="Right_Title_Btn Btn_White" onClick="OnBatchDelete()">
-					<img class="Right_Title_Btn_Icon" src="img/batch.svg" /><span class="trans" tid="t115">Batch</span>
-				</div>
-                <div id="Menu_Clear" class="Right_Title_Btn Btn_White" onClick="OnDeleteAllRecentFiles()">
-					<img class="Right_Title_Btn_Icon" src="img/clear.svg" /><span class="trans" tid="t12">Clear</span>
-				</div>
-                <div id="Menu_Delete" class="Right_Title_Btn Btn_Green" onClick="OnMultiDelete()">
-					<img class="Right_Title_Btn_Icon" src="img/delete2.svg" /><span class="trans" tid="t88">Remove</span>
-				</div>	
-                <div id="Menu_Cancel" class="Right_Title_Btn Btn_White" onClick="OnCancelDelete()">
-					<img class="Right_Title_Btn_Icon" src="img/cancel.svg" /><span class="trans" tid="t38">Cancel</span>
-				</div>					
-			</div>
-		</div>
-		<div id="FileList">
-<!--		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki3.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>				
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki3.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>				
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki3.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>				
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki3.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>				
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki3.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>				
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>
-			</div>
-		    <div class="FileItem GuideBlock" onClick="OnOpenRecentFile('aaaa')" fpath='d:\model\11.3mf'>
-				<a class="FileTip" title="d:\model\11.3mf"></a>
-				<div class="FileImg"><img src="img/wiki3.png"/></div>
-				<div class="FileName TextS1">abcd12334abcd12334abcd12334.3mf</div>
-				<div class="FileDate">2021/12/27 09:22</div>
-				<div class="FileMask"></div>
-				<div class="FileCheckBox"></div>				
-			</div>	-->		
-		</div>
-	</div>	
-	
-		
-	<!----------User Manual--------->
-<div id="WikiGuideBoard" >
-	<!-- y6 -->
-	<div class="GuideBlock" onClick="OpenWikiUrl('https://wiki.qidi3d.com/en/software/qidi-studio/quick-guide')">
-		<div class="UG_IMG"><img src="img/quick_start.png" /></div>
-		<div class="UG_TITLE trans TextS1" tid="wk1">Quick Start</div>
-		<div class="UG_DESC trans" tid="wk2">This article introduces the most basic usage of QIDI Studio. It guides users to configure software, create projects, and complete the first printing task step by step. </div>
-	</div>
-	<div class="GuideBlock" onClick="OpenWikiUrl('https://wiki.qidi3d.com/en/software/qidi-studio/project-based-workflow')">
-		<div class="UG_IMG"><img src="img/project_based_workflow.png" /></div>
-		<div class="UG_TITLE trans TextS1" tid="wk3">Project Based Workflow</div>
-		<div class="UG_DESC trans" tid="wk4">QIDI Studio has put forward a leading workflow to truly achieve an “all in one” project. Based on the mainstream 3MF project format, it provides a series of revolutionary new features, such as Multi-Plate Support, a Project Resource Manager, and Assembly/Part View. It greatly improves the efficiency of both creators and regular users.</div>
-	</div>
-	<div class="GuideBlock" onClick="OpenWikiUrl('https://wiki.qidi3d.com/en/software/qidi-studio/high-speed-print-at-quality')">
-		<div class="UG_IMG"><img src="img/high_speed_print_at_quality.png" /></div>
-		<div class="UG_TITLE trans TextS1" tid="wk5">High Speed Print at Quality</div>
-		<div class="UG_DESC trans" tid="wk6">It is challenging to print at high speed while maintaining high quality. QIDI Studio makes this happen.
-        "Arch Move" makes the toolhead move smoothly and reduces the machine's vibration. The smart cooling is based on fine-tuned cooling parameters for each filament type.
-        "Auto slow down" for overhang walls works to prevent deformation at high speeds.</div>
-	</div>
-	<div class="GuideBlock" onClick="OpenWikiUrl('https://wiki.qidi3d.com/en/software/qidi-studio/print-settings/slice-param-guide')">
-		<div class="UG_IMG"><img src="img/setting_guide_of_slicing_parameters.png" /></div>
-		<div class="UG_TITLE trans TextS1" tid="wk9">Setting Guide of Slicing Parameters</div>
-		<div class="UG_DESC trans" tid="wk10">The parameter management features in QIDI Studio provide very flexible and powerful control over the slicing process. This article introduces the organization of parameters and provides some skills on taking full advantage of these capabilities.</div>
-	</div>
-	<div class="GuideBlock" onClick="OpenWikiUrl('https://wiki.qidi3d.com/en/software/qidi-studio/fluidd')">
-		<div class="UG_IMG"><img src="img/remote_control_and_monitoring.png" /></div>
-		<div class="UG_TITLE trans TextS1" tid="wk11">Remote Control & Monitoring</div>
-		<div class="UG_DESC trans" tid="wk12">QIDI Studio support sending print job to your printer over WAN/LAN network, controlling & monitoring every aspect of your 3D printer and printing jobs. If you have more than one printer, you can easily switch between them in the device list.</div>
-	</div>
-	<div class="GuideBlock" onClick="OpenWikiUrl('https://wiki.qidi3d.com/en/software/qidi-studio/expand/step')">
-		<div class="UG_IMG"><img src="img/step.png" /></div>
-		<div class="UG_TITLE trans TextS1" tid="wk13">STEP Format</div>
-		<div class="UG_DESC trans" tid="wk14">Compared with STL, STEP brings more effective information. Thanks to the high accuracy of STEP, a lot of extrusion paths can be generated as arcs. STEP also includes the assembly relationship of each part of a model, which can be used to restore the assembly view after a model is split.</div>
-	</div>
-	<div class="GuideBlock" onClick="OpenWikiUrl('https://wiki.qidi3d.com/en/software/qidi-studio/toolbar/3dtext')">
-		<div class="UG_IMG"><img src="img/3d_text.png" /></div>
-		<div class="UG_TITLE trans TextS1" tid="wk15">3D Text</div>
-		<div class="UG_DESC trans" tid="wk16">With 3D Text tool, users can easily create various 3D text shapes in the project, making the model more personalized. QIDI Studio provides dozens of fonts and supports bold and italic styles to give text greater flexibility.</div>
-	</div>
-</div>	
-	
-	
+      <div class="BossHero">
+        <div class="BossHeroLeft">
+          <img class="BossHeroLogo" src="img/boss_emblem.svg" alt="BoSs Studio" />
+          <div>
+            <div class="BossHeroTitle">BoSs Studio <span>GRAPHITE EDITION</span></div>
+            <div class="BossHeroSub">Custom Workstation for QIDI Q2 Combo &amp; Open Klipper / Moonraker Workflows</div>
+            <div class="BossTagRow">
+              <span class="BossTag BossTagOk">No QIDI Account Required</span>
+              <span class="BossTag">QIDI Box Offline Ready</span>
+              <span class="BossTag">PET Carbon &amp; PEO Diamond Plates</span>
+              <span class="BossTag">Tailscale Remote Printing</span>
+            </div>
+          </div>
+        </div>
+        <div class="BossActionsRow">
+          <button type="button" class="BossBtn BossBtnPrimary" onClick="OnClickNewProject()">+ New Plate</button>
+          <button type="button" class="BossBtn" onClick="BossOpenDeviceTab()">Open Device Plus</button>
+          <button type="button" class="BossBtn" onClick="BossLaunchPowerSuite()">Power Suite</button>
+          <button type="button" class="BossBtn" onClick="BossOpenCalibrationTab()">Calibration</button>
+        </div>
+      </div>
+
+      <!-- Live Local Device Plus Printer Status (Zero Fake Telemetry) -->
+      <div>
+        <div class="BossSecHead">
+          <div>
+            <div class="BossSecTitle">Live Printer Status</div>
+            <div class="BossSecSub">Direct local Moonraker &amp; Tailscale telemetry from BoSs Device Plus</div>
+          </div>
+          <button type="button" class="BossLinkBtn" onClick="RefreshBossLiveFleet()">Refresh</button>
+        </div>
+        <div id="BossFleetLive" class="BossFleetCard">
+          <div class="BossFleetMeta">
+            <span class="BossDot"></span>
+            <span>Open the <strong>Device</strong> tab to connect your QIDI Q2 over LAN or Tailscale.</span>
+          </div>
+          <div class="BossActionsRow">
+            <button type="button" class="BossBtn BossBtnSm BossBtnPrimary" onClick="BossOpenDeviceTab()">Open Device Tab</button>
+            <button type="button" class="BossBtn BossBtnSm" onClick="BossLaunchPowerSuite()">Tailscale &amp; Tools</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Projects -->
+      <div id="MiniRecentFileArea">
+        <div class="BossSecHead">
+          <div>
+            <div class="BossSecTitle">Recent Projects</div>
+            <div class="BossSecSub">Right-click any recent .3mf to reveal in Explorer or remove</div>
+          </div>
+          <button type="button" class="BossLinkBtn" onClick="SwtichLeftMenu('recent')">View all &rarr;</button>
+        </div>
+        <div id="MiniFileList"></div>
+      </div>
+
+      <!-- 3D Model Marketplaces -->
+      <div>
+        <div class="BossSecHead">
+          <div>
+            <div class="BossSecTitle">3D Model Marketplaces</div>
+            <div class="BossSecSub">Browse open communities directly &mdash; download .3mf or .stl and slice locally</div>
+          </div>
+          <button type="button" class="BossLinkBtn" onClick="SwtichLeftMenu('marketplaces')">Explore categories &rarr;</button>
+        </div>
+        <div class="BossGrid5">
+          <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://makerworld.com/en')">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">MakerWorld</div><span class="BossCardBadge">3MF Ready</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">High-volume multicolor &amp; functional 3MF library with pre-arranged plates.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">makerworld.com</span><span class="BossBtn BossBtnSm">Open</span></div>
+          </div>
+          <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://www.printables.com')">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">Printables</div><span class="BossCardBadge">Engineering</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">Engineering parts, QIDI Q2 upgrades, Gridfinity, and tested print profiles.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">printables.com</span><span class="BossBtn BossBtnSm">Open</span></div>
+          </div>
+          <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://www.thingiverse.com')">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">Thingiverse</div><span class="BossCardBadge">Classic</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">Massive open-source archive of brackets, organizers, and mechanical parts.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">thingiverse.com</span><span class="BossBtn BossBtnSm">Open</span></div>
+          </div>
+          <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://thangs.com')">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">Thangs</div><span class="BossCardBadge">Meta Search</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">Cross-site 3D search engine indexing millions of STL and STEP models.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">thangs.com</span><span class="BossBtn BossBtnSm">Open</span></div>
+          </div>
+          <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://cults3d.com')">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">Cults3D</div><span class="BossCardBadge">Creators</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">Independent designer models, articulated mechanisms, and enclosures.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">cults3d.com</span><span class="BossBtn BossBtnSm">Open</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BoSs Tools & QIDI Q2 Workstation -->
+      <div>
+        <div class="BossSecHead">
+          <div>
+            <div class="BossSecTitle">BoSs Tools &amp; QIDI Q2 Suite</div>
+            <div class="BossSecSub">Built-in local controls, calibration, non-planar slicing, and custom build plates</div>
+          </div>
+          <button type="button" class="BossLinkBtn" onClick="SwtichLeftMenu('tools')">All tools &rarr;</button>
+        </div>
+        <div class="BossGrid4">
+          <div class="BossCard" onClick="BossOpenDeviceTab()">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">BoSs Device Plus</div><span class="BossCardBadge">8 Sections</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">Overview, Live 3D Toolpath, Local AI Monitoring, Print Queue, History &amp; Costs, Maintenance, Automation, Macros.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">Local Moonraker</span><span class="BossBtn BossBtnSm BossBtnPrimary">Open Tab</span></div>
+          </div>
+          <div class="BossCard" onClick="BossLaunchPowerSuite()">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">BoSs Power Suite</div><span class="BossCardBadge">7 Tools</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">AI print diagnostics, Tailscale remote discovery, non-planar slicing, batch slicer, G-code post-processor, cost tracker.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">127.0.0.1:17420</span><span class="BossBtn BossBtnSm">Launch</span></div>
+          </div>
+          <div class="BossCard" onClick="BossOpenCalibrationTab()">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">Calibration Wizards</div><span class="BossCardBadge">Precision</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">Temperature tower, flow rate pass 1/2, pressure advance, retraction, and max volumetric speed tests.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">Native Slicer</span><span class="BossBtn BossBtnSm">Open Tab</span></div>
+          </div>
+          <div class="BossCard" onClick="SwtichLeftMenu('tools')">
+            <div>
+              <div class="BossCardTop"><div class="BossCardTitle">Q2 Custom Build Plates</div><span class="BossCardBadge">PET &amp; PEO</span></div>
+              <div class="BossCardDesc" style="margin-top:6px;">Built-in PET Carbon Fiber Plate &amp; PEO Diamond Effect Plate profiles available in Prepare &rarr; Plate type.</div>
+            </div>
+            <div class="BossCardFooter"><span class="BossCardDesc">QIDI Q2 Combo</span><span class="BossBtn BossBtnSm">Plate Specs</span></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ==================== VIEW 2: RECENT PROJECTS FULL VIEW ==================== -->
+    <div id="RecentFileArea" class="BossView">
+      <div class="BossSecHead">
+        <div>
+          <div class="BossSecTitle">All Recent Projects</div>
+          <div class="BossSecSub">Left-click to open, right-click to reveal in folder or remove</div>
+        </div>
+        <div id="Right_Title_Block" style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="Menu_Batch" class="BossBtn BossBtnSm" onClick="OnBatchDelete()">Batch Select</button>
+          <button type="button" id="Menu_Clear" class="BossBtn BossBtnSm" onClick="OnDeleteAllRecentFiles()">Clear All</button>
+          <button type="button" id="Menu_Delete" class="BossBtn BossBtnSm BossBtnPrimary" style="display:none;" onClick="OnMultiDelete()">Remove Selected</button>
+          <button type="button" id="Menu_Cancel" class="BossBtn BossBtnSm" style="display:none;" onClick="OnCancelDelete()">Cancel</button>
+        </div>
+      </div>
+      <div id="FileList"></div>
+    </div>
+
+    <!-- ==================== VIEW 3: MARKETPLACES FULL VIEW ==================== -->
+    <div id="MarketplacesArea" class="BossView">
+      <div class="BossSecHead">
+        <div>
+          <div class="BossSecTitle">3D Model Marketplaces &amp; Quick Searches</div>
+          <div class="BossSecSub">Use the search bar above or jump straight to curated searches</div>
+        </div>
+      </div>
+      <div class="BossChipRow">
+        <span class="BossChip" onClick="OpenUrlInLocalBrowser('https://www.printables.com/search/models?q=qidi+q2')">QIDI Q2 Mods (Printables)</span>
+        <span class="BossChip" onClick="OpenUrlInLocalBrowser('https://makerworld.com/en/search/models?keyword=qidi+box')">QIDI Box Accessories (MakerWorld)</span>
+        <span class="BossChip" onClick="OpenUrlInLocalBrowser('https://www.printables.com/search/models?q=gridfinity')">Gridfinity Bins</span>
+        <span class="BossChip" onClick="OpenUrlInLocalBrowser('https://www.printables.com/search/models?q=calibration+test')">Calibration Benchmarks</span>
+        <span class="BossChip" onClick="OpenUrlInLocalBrowser('https://makerworld.com/en/search/models?keyword=multicolor')">Multicolor 3MF Prints</span>
+        <span class="BossChip" onClick="OpenUrlInLocalBrowser('https://thangs.com/search/mechanical%20gears?scope=all')">Mechanical Parts (Thangs)</span>
+      </div>
+      <div class="BossGrid3">
+        <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://makerworld.com/en')">
+          <div><div class="BossCardTop"><div class="BossCardTitle">MakerWorld</div><span class="BossCardBadge">3MF + Multicolor</span></div><div class="BossCardDesc" style="margin-top:6px;">Download .3mf projects and open directly in BoSs Studio for your QIDI Q2 Combo + QIDI Box.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">makerworld.com</span><span class="BossBtn BossBtnSm BossBtnPrimary">Launch</span></div>
+        </div>
+        <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://www.printables.com')">
+          <div><div class="BossCardTop"><div class="BossCardTitle">Printables</div><span class="BossCardBadge">Community Favorite</span></div><div class="BossCardDesc" style="margin-top:6px;">Top source for Klipper printer upgrades, risers, exhaust adapters, and toolhead ducts.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">printables.com</span><span class="BossBtn BossBtnSm BossBtnPrimary">Launch</span></div>
+        </div>
+        <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://www.thingiverse.com')">
+          <div><div class="BossCardTop"><div class="BossCardTitle">Thingiverse</div><span class="BossCardBadge">Open Archive</span></div><div class="BossCardDesc" style="margin-top:6px;">Long-running free STL library covering electronics cases, robotics, and workshop jigs.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">thingiverse.com</span><span class="BossBtn BossBtnSm">Launch</span></div>
+        </div>
+        <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://thangs.com')">
+          <div><div class="BossCardTop"><div class="BossCardTitle">Thangs</div><span class="BossCardBadge">Geometric Search</span></div><div class="BossCardDesc" style="margin-top:6px;">Search across dozens of repositories simultaneously with instant 3D previews.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">thangs.com</span><span class="BossBtn BossBtnSm">Launch</span></div>
+        </div>
+        <div class="BossCard" onClick="OpenUrlInLocalBrowser('https://cults3d.com')">
+          <div><div class="BossCardTop"><div class="BossCardTitle">Cults3D</div><span class="BossCardBadge">Designers</span></div><div class="BossCardDesc" style="margin-top:6px;">Curated studio designs, props, and precision mechanical assemblies.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">cults3d.com</span><span class="BossBtn BossBtnSm">Launch</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 4: BOSS TOOLS & Q2 PLATES ==================== -->
+    <div id="BossToolsArea" class="BossView">
+      <div class="BossSecHead">
+        <div>
+          <div class="BossSecTitle">BoSs Studio Tools &amp; Custom Build Plates</div>
+          <div class="BossSecSub">All local utilities work offline without QIDI cloud login</div>
+        </div>
+      </div>
+      <div class="BossGrid3">
+        <div class="BossCard" onClick="BossOpenDeviceTab()">
+          <div><div class="BossCardTop"><div class="BossCardTitle">8-Section Device Plus</div><span class="BossCardBadge">Integrated</span></div><div class="BossCardDesc" style="margin-top:6px;">Switch directly to the Device tab for live thermals, 3D toolpath sync, AI monitoring, queue, analytics, maintenance, automation, and macros.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">Native Device Tab</span><span class="BossBtn BossBtnSm BossBtnPrimary">Open Device Tab</span></div>
+        </div>
+        <div class="BossCard" onClick="BossLaunchPowerSuite()">
+          <div><div class="BossCardTop"><div class="BossCardTitle">BoSs Power Suite</div><span class="BossCardBadge">Local Server</span></div><div class="BossCardDesc" style="margin-top:6px;">AI print analyzer, Tailscale remote printer helper, batch CLI slicer, non-planar Z-wave slicer, mesh repair, and G-code post-processor.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">127.0.0.1:17420</span><span class="BossBtn BossBtnSm BossBtnPrimary">Launch Suite</span></div>
+        </div>
+        <div class="BossCard" onClick="BossOpenCalibrationTab()">
+          <div><div class="BossCardTop"><div class="BossCardTitle">Slicer Calibration Tab</div><span class="BossCardBadge">Built-in</span></div><div class="BossCardDesc" style="margin-top:6px;">Run flow dynamics, temperature, pressure advance, retraction, and max volumetric speed calibrations.</div></div>
+          <div class="BossCardFooter"><span class="BossCardDesc">Native Calibration</span><span class="BossBtn BossBtnSm">Open Tab</span></div>
+        </div>
+      </div>
+
+      <div class="BossCard BossCardStatic">
+        <div class="BossCardTop">
+          <div>
+            <div class="BossCardTitle">QIDI Q2 Custom Build Plate Reference</div>
+            <div class="BossCardDesc">Select these directly under Prepare &rarr; Plate type when slicing for your QIDI Q2 Combo</div>
+          </div>
+          <button type="button" class="BossBtn BossBtnSm BossBtnPrimary" onClick="OnClickNewProject()">Start Slicing</button>
+        </div>
+        <table class="BossTable">
+          <thead>
+            <tr><th>Plate Type</th><th>Surface Finish</th><th>Recommended Materials</th><th>First Layer Tip</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>PET Carbon Fiber Plate</strong></td><td>Woven carbon twill transfer</td><td>PLA, PETG (55&ndash;75&deg;C bed)</td><td>Clean with IPA; slow first layer (35&ndash;45 mm/s) for crisp carbon pattern.</td></tr>
+            <tr><td><strong>PEO Diamond Effect Plate</strong></td><td>Holographic diamond facets</td><td>PLA, SILK PLA, PETG (55&ndash;70&deg;C bed)</td><td>Keep oils off plate; allow full cool-down before lifting for sharp prism effect.</td></tr>
+            <tr><td><strong>Textured PEI Plate</strong></td><td>Matte powder-coated grip</td><td>PLA, PETG, ABS, ASA, PA-CF</td><td>Default all-purpose high-temp plate for engineering filaments.</td></tr>
+            <tr><td><strong>Smooth PEI / High Temp</strong></td><td>Flat satin bottom</td><td>PLA, ABS, ASA, PC</td><td>Ideal for tight dimensional tolerances and glued assemblies.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 5: WORKFLOW GUIDES ==================== -->
+    <div id="WikiGuideBoard" class="BossView">
+      <div class="BossSecHead">
+        <div>
+          <div class="BossSecTitle">BoSs Studio Workflow Guides</div>
+          <div class="BossSecSub">Offline quick-reference guides tailored to BoSs Studio &amp; QIDI Q2 Combo</div>
+        </div>
+      </div>
+      <div class="BossGrid3">
+        <div class="BossCard BossCardStatic">
+          <div class="BossCardTitle">1. Zero-Login Local &amp; Tailscale Setup</div>
+          <div class="BossCardDesc">BoSs Studio connects directly to Klipper / Moonraker on port 7125 over your LAN or Tailscale IP. Open the Device tab &rarr; click + Add printer &rarr; enter your Q2 IP address. No QIDI cloud account is needed to use QIDI Box or monitor prints.</div>
+        </div>
+        <div class="BossCard BossCardStatic">
+          <div class="BossCardTitle">2. Switching Between Device Plus &amp; Fluidd</div>
+          <div class="BossCardDesc">The Device tab hosts the 8-section BoSs Device Plus workspace by default. You can switch back to the embedded legacy Fluidd view anytime via the bottom-left Legacy Fluidd button or BoSs Tools &rarr; Switch Device View.</div>
+        </div>
+        <div class="BossCard BossCardStatic">
+          <div class="BossCardTitle">3. Custom PET Carbon &amp; PEO Diamond Plates</div>
+          <div class="BossCardDesc">In Prepare, select QIDI Q2 and choose PET Carbon Fiber Plate or PEO Diamond Effect Plate from the Plate type dropdown. BoSs Studio applies effect-plate temperature keys automatically during slicing.</div>
+        </div>
+        <div class="BossCard BossCardStatic">
+          <div class="BossCardTitle">4. STEP &amp; Multi-Plate 3MF Workflow</div>
+          <div class="BossCardDesc">Import native .STEP files for true arc geometry (G2/G3) and clean tolerances. Arrange multi-plate assemblies in a single .3mf project, then track active print jobs and filament spool weights in History &amp; costs.</div>
+        </div>
+        <div class="BossCard BossCardStatic">
+          <div class="BossCardTitle">5. Local AI Monitoring &amp; Safe Automation</div>
+          <div class="BossCardDesc">AI failure detection runs 100% locally in alert-only mode by default (zero cloud uploads). Telegram/Discord webhooks are encrypted via Windows DPAPI, and post-print shutdown requires 7 verified safety interlocks.</div>
+        </div>
+        <div class="BossCard BossCardStatic">
+          <div class="BossCardTitle">6. Keyboard Shortcuts &amp; Updates</div>
+          <div class="BossCardDesc">Press Ctrl+1..7 in Prepare for camera views, Z to fit model, Ctrl+P for Preferences (Light/Dark theme toggle). Check Help &rarr; Check for BoSs Studio Updates anytime for your latest GitHub builds.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Recent File Context Menu -->
+  <div id="recnet_context_menu">
+    <div id="CT_Delete_Bar" class="CT_Item" onClick="OnDeleteRecentFile()">
+      <div class="CT_Icon CT_Delete"></div>
+      <div class="CT_Text">Remove from recent</div>
+    </div>
+    <div id="CT_Folder_Bar" class="CT_Item" onClick="OnExploreRecentFile()">
+      <div class="CT_Icon CT_Explore"></div>
+      <div class="CT_Text">Open in Explorer</div>
+    </div>
+  </div>
+
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -31,28 +31,103 @@ function OnHomeInit()
 	}
 
 	SendMsg_GetRecentFile();
-	SendMsg_GetQidiModelList();
-    SendMsg_GetMakerlabList();
-	SendMsg_GetPrintHistory();	    
-	
-    document.getElementById('HotModel_Search_Input').onkeydown = function (event) {
-		if (event.key === 'Enter') {
-			OnSearchOnline();
-		}
-		
-		event.defaultPrevented();
-    };
-	
-	let ModelSearchTip=GetCurrentTextByKey('t122');
-	$('#HotModel_Search_Input').prop('placeholder', ModelSearchTip);
-	
-	//Test
-	//ShowMakerlabList(Test_MakerlabList['list']);
-	
-    //$('#PrintHistoryArea').show();
-    //ShowPrintHistory(Test_PrintTaskList['hits']);
-	
-	//Show4UPick(Test_4UModelList['hits']);
+	RefreshBossLiveFleet();
+
+	var searchInput = document.getElementById('HotModel_Search_Input');
+	if (searchInput) {
+		searchInput.onkeydown = function (event) {
+			if (event.key === 'Enter') {
+				event.preventDefault();
+				OnBossMarketplaceSearch();
+			}
+		};
+	}
+	RenderEmptyRecentFallback();
+}
+
+function BossOpenDeviceTab() {
+	SendWXMessage(JSON.stringify({
+		sequence_id: Math.round(new Date() / 1000),
+		command: 'boss_open_device_tab'
+	}));
+}
+
+function BossLaunchPowerSuite() {
+	SendWXMessage(JSON.stringify({
+		sequence_id: Math.round(new Date() / 1000),
+		command: 'boss_launch_power_suite'
+	}));
+}
+
+function BossOpenCalibrationTab() {
+	SendWXMessage(JSON.stringify({
+		sequence_id: Math.round(new Date() / 1000),
+		command: 'boss_open_calibration_tab'
+	}));
+}
+
+function OnBossMarketplaceSearch() {
+	var inp = document.getElementById('HotModel_Search_Input');
+	var sel = document.getElementById('BossMarketSelect');
+	var q = inp ? inp.value.trim() : '';
+	var m = sel ? sel.value : 'makerworld';
+	var enc = encodeURIComponent(q);
+	var urls = {
+		makerworld: q ? ('https://makerworld.com/en/search/models?keyword=' + enc) : 'https://makerworld.com/en',
+		printables: q ? ('https://www.printables.com/search/models?q=' + enc) : 'https://www.printables.com',
+		thingiverse: q ? ('https://www.thingiverse.com/search?q=' + enc) : 'https://www.thingiverse.com',
+		thangs: q ? ('https://thangs.com/search/' + enc + '?scope=all') : 'https://thangs.com',
+		cults3d: q ? ('https://cults3d.com/en/search?q=' + enc) : 'https://cults3d.com'
+	};
+	OpenUrlInLocalBrowser(urls[m] || urls.makerworld);
+}
+
+function RenderEmptyRecentFallback() {
+	var emptyHtml =
+		'<div class="BossEmptyRecent">' +
+			'<div>' +
+				'<div class="BossCardTitle">No recent projects yet</div>' +
+				'<div class="BossCardDesc" style="margin-top:3px;">Create a new build plate or open a .3mf / .stl / .step file to populate your workspace.</div>' +
+			'</div>' +
+			'<div class="BossActionsRow">' +
+				'<button type="button" class="BossBtn BossBtnSm BossBtnPrimary" onClick="OnClickNewProject()">+ New Plate</button>' +
+				'<button type="button" class="BossBtn BossBtnSm" onClick="OnClickOpenProject()">Open 3MF / STL</button>' +
+			'</div>' +
+		'</div>';
+	if ($('#MiniFileList').children('.FileItem').length === 0) {
+		$('#MiniFileList').html(emptyHtml);
+	}
+	if ($('#FileList').children('.FileItem').length === 0) {
+		$('#FileList').html(emptyHtml);
+	}
+}
+
+function RefreshBossLiveFleet() {
+	var box = document.getElementById('BossFleetLive');
+	if (!box || typeof fetch !== 'function') return;
+	fetch('http://127.0.0.1:17425/api/printers')
+		.then(function(r) { return r.ok ? r.json() : null; })
+		.then(function(data) {
+			if (!data || !Array.isArray(data.printers) || data.printers.length === 0) return;
+			var p = data.printers[0];
+			var rt = p.runtime || {};
+			var dotCls = rt.connected ? 'online' : 'warn';
+			var statusTxt = rt.connected ? (rt.print_state || 'connected') : 'offline';
+			var pct = Math.round((rt.progress || 0) * 100);
+			var detail = rt.connected && rt.filename
+				? (EscapeHtmlValue(rt.filename) + ' · ' + pct + '%')
+				: EscapeHtmlValue(p.host || '');
+			box.innerHTML =
+				'<div class="BossFleetMeta">' +
+					'<span class="BossDot ' + dotCls + '"></span>' +
+					'<span><strong>' + EscapeHtmlValue(p.name) + '</strong> &mdash; ' + EscapeHtmlValue(statusTxt) + (detail ? (' · ' + detail) : '') + '</span>' +
+				'</div>' +
+				'<div class="BossActionsRow">' +
+					'<button type="button" class="BossBtn BossBtnSm BossBtnPrimary" onClick="BossOpenDeviceTab()">Open Device Plus</button>' +
+					'<button type="button" class="BossBtn BossBtnSm" onClick="RefreshBossLiveFleet()">Refresh</button>' +
+				'</div>';
+		})
+		.catch(function() { /* Device Plus daemon not yet started — keep clean actionable prompt */ });
 }
 
 //Recent详情页面的状态
@@ -341,36 +416,24 @@ function HandleStudio( pVal )
 
 function OnBoardChange( strMenu )
 {
-	if( strMenu=='home' )
-	{
-		$('#MenuArea').css('display','flex');	
-		$('#HomeFullArea').css('display','inline');	
-		$('#RecentFileArea').css('display','none');		
-		$('#WikiGuideBoard').css('display','none');
-		
-		if( (m_HotModelList==null || m_HotModelList.length==0) && (m_ForUModelList==null || m_ForUModelList.length==0))
-			SendMsg_GetStaffPick();
-		
-		if( m_MakerlabList==null || m_MakerlabList.length==0 )
-			SendMsg_GetMakerlabList();
-		
-		if( m_PrintHistoryList==null )
-			SendMsg_GetPrintHistory();	
+	if( strMenu=='online' ) strMenu='marketplaces';
+	if( strMenu=='makerlab' ) strMenu='tools';
+	if( strMenu=='manual' ) strMenu='guides';
+
+	$('.BossView').removeClass('active');
+	if( strMenu=='recent' ) {
+		$('#RecentFileArea').addClass('active');
+		SendMsg_GetRecentFile();
+	} else if( strMenu=='marketplaces' ) {
+		$('#MarketplacesArea').addClass('active');
+	} else if( strMenu=='tools' ) {
+		$('#BossToolsArea').addClass('active');
+	} else if( strMenu=='guides' ) {
+		$('#WikiGuideBoard').addClass('active');
+	} else {
+		$('#HomeFullArea').addClass('active');
+		RefreshBossLiveFleet();
 	}
-	else if(strMenu=='recent')
-	{
-		$('#MenuArea').css('display','flex');			
-		$('#HomeFullArea').css('display','none');		
-		$('#RecentFileArea').css('display','flex');		
-		$('#WikiGuideBoard').css('display','none');		
-	}
-	else if(strMenu=='manual')
-	{
-		$('#MenuArea').css('display','none');
-		$('#HomeFullArea').css('display','none');		
-		$('#RecentFileArea').css('display','none');		
-		$('#WikiGuideBoard').css('display','flex');			
-	}		
 }
 
 function SwtichLeftMenu( strMenu )
@@ -461,7 +524,10 @@ function ShowRecentFileList( pList )
 	
 	$("#FileList").html(strHtml);
 	$("#MiniFileList").html(strHtml);
-	
+	if (nTotal === 0) {
+		RenderEmptyRecentFallback();
+	}
+
     Set_RecentFile_MouseRightBtn_Event();
 	UpdateRecentClearBtnDisplay();
 	Set_RecentFile_Delete_Checkbox_Event();
