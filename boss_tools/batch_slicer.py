@@ -16,10 +16,11 @@ from typing import Any
 from mesh_tools import analyze_stl
 
 CANDIDATE_BINS = [
+    str(Path.home() / "AppData" / "Local" / "BoSsStudio" / "qidi-studio-console.exe"),
+    str(Path.home() / "AppData" / "Local" / "BoSsStudio" / "qidi-studio.exe"),
+    r"C:\Users\Abdulbosit\Documents\BoSsStudio\release_windows\qidi-studio-console.exe",
     r"C:\Users\Abdulbosit\Documents\BoSsStudio\install_dir\qidi-studio.exe",
-    r"C:\Users\Abdulbosit\Documents\BoSsStudio\build\src\Release\qidi-studio.exe",
     r"C:\Program Files\QIDIStudio\qidi-studio.exe",
-    r"C:\Program Files\BoSsStudio\qidi-studio.exe",
 ]
 
 

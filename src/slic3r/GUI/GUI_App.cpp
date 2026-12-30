@@ -382,9 +382,22 @@ public:
 
         // use a memory DC to draw directly onto the bitmap
         wxMemoryDC memDc(bmp);
+        int width = bmp.GetWidth();
+        int height = bmp.GetHeight();
+
+        // BoSs Studio: When using the custom widescreen boss_splash.png banner, keep artwork clean
+        // and place only version + loading status neatly at the bottom strip.
+        wxString splash_path = from_u8(resources_dir() + "/images/boss_splash.png");
+        if (wxFileExists(splash_path)) {
+            memDc.SetFont(m_constant_text.version_font);
+            memDc.SetTextForeground(wxColour(204, 208, 218));
+            wxRect ver_rect(FromDIP(16), height - FromDIP(28), width - FromDIP(32), FromDIP(20));
+            memDc.DrawLabel(m_constant_text.version, ver_rect, wxALIGN_RIGHT | wxALIGN_BOTTOM);
+            m_action_line_y_position = height - FromDIP(32 * m_scale);
+            return;
+        }
 
         int top_margin = FromDIP(75 * m_scale);
-        int width = bmp.GetWidth();
 
         // draw title and version
         int text_padding = FromDIP(3 * m_scale);
@@ -415,14 +428,12 @@ public:
         memDc.DrawLabel(versionText, internal_sign_rect, wxALIGN_TOP | wxALIGN_LEFT);
 #endif
 
-        // load bitmap for logo
         BitmapCache bmp_cache;
         int logo_margin = FromDIP(72 * m_scale);
         int logo_size = FromDIP(122 * m_scale);
-        int logo_width = FromDIP(94 * m_scale);
         wxBitmap logo_bmp = *bmp_cache.load_svg("splash_logo", logo_size, logo_size);
         int logo_y = top_margin + title_rect.GetHeight() + logo_margin;
-        memDc.DrawBitmap(logo_bmp, (width - logo_size) / 2, logo_y, true);	// y96
+        memDc.DrawBitmap(logo_bmp, (width - logo_size) / 2, logo_y, true);
 
         // calculate position for the dynamic text
         int text_margin = FromDIP(80 * m_scale);
@@ -431,15 +442,22 @@ public:
 
     static wxBitmap MakeBitmap()
     {
-        int width = FromDIP(480, nullptr);
-        int height = FromDIP(480, nullptr);
+        int width = FromDIP(560, nullptr);
+        int height = FromDIP(315, nullptr);
+
+        wxString splash_path = from_u8(resources_dir() + "/images/boss_splash.png");
+        wxImage splash_img;
+        if (wxFileExists(splash_path) && splash_img.LoadFile(splash_path, wxBITMAP_TYPE_PNG) && splash_img.IsOk()) {
+            splash_img.Rescale(width, height, wxIMAGE_QUALITY_HIGH);
+            return wxBitmap(splash_img);
+        }
 
         wxImage image(width, height);
         wxBitmap new_bmp(image);
 
         wxMemoryDC memDC;
         memDC.SelectObject(new_bmp);
-        memDC.SetBrush(StateColor::darkModeColorFor(*wxWHITE));
+        memDC.SetBrush(wxBrush(wxColour(9, 9, 15)));
         memDC.DrawRectangle(-1, -1, width + 2, height + 2);
         memDC.DrawBitmap(new_bmp, 0, 0, true);
         return new_bmp;

@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="878.7" height="907.1" viewBox="0 0 878.7 907.1">
   <defs>
     <pattern id="carbonWeave" width="16" height="16" patternUnits="userSpaceOnUse">
-      <rect width="16" height="16" fill="#101318"/>
-      <rect x="0" y="0" width="8" height="8" fill="#171C24"/>
-      <rect x="8" y="8" width="8" height="8" fill="#171C24"/>
-      <path d="M0 0 L8 8 M8 0 L16 8 M0 8 L8 16 M8 8 L16 16" stroke="#222936" stroke-width="1"/>
+      <rect width="16" height="16" fill="#0B0C0F"/>
+      <rect x="0" y="0" width="8" height="8" fill="#14161B"/>
+      <rect x="8" y="8" width="8" height="8" fill="#14161B"/>
+      <path d="M0 0 L8 8 M8 0 L16 8 M0 8 L8 16 M8 8 L16 16" stroke="#22262F" stroke-width="1"/>
     </pattern>
   </defs>
   <rect width="878.7" height="907.1" fill="url(#carbonWeave)"/>
-  <rect x="12" y="12" width="854.7" height="845" fill="none" stroke="#2F80FF" stroke-opacity="0.35" stroke-width="2"/>
-  <text x="439.35" y="886" text-anchor="middle" fill="#8EA2C4" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">BoSs STUDIO • Q2 PET CARBON FIBER PLATE (270x270)</text>
+  <rect x="12" y="12" width="854.7" height="845" fill="none" stroke="#D6DBE5" stroke-opacity="0.32" stroke-width="2"/>
+  <text x="439.35" y="886" text-anchor="middle" fill="#D6DBE5" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">BoSs STUDIO • Q2 PET CARBON FIBER PLATE (270x270)</text>
 </svg>

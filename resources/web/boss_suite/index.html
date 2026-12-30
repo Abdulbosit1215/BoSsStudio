@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BoSs Studio — Power Suite</title>
+<style>
+  :root {
+    --bg: #06070A;
+    --glass: rgba(20, 23, 29, 0.58);
+    --glass-strong: rgba(24, 28, 36, 0.72);
+    --glass-hover: rgba(34, 40, 52, 0.78);
+    --border: rgba(255, 255, 255, 0.095);
+    --border-bright: rgba(231, 241, 254, 0.28);
+    --specular: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --shadow: 0 20px 50px rgba(0, 0, 0, 0.52);
+    --text: #F1F4F9;
+    --muted: #949CAD;
+    --titanium: #E7F1FE;
+    --green: #34D399;
+    --warn: #FBBF24;
+    --danger: #F87171;
+  }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  body {
+    margin: 0; color: var(--text); display: flex; min-height: 100vh; padding: 14px; gap: 14px;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 62% 46% at 14% 0%, rgba(231, 241, 254, 0.095), transparent 60%),
+      radial-gradient(ellipse 50% 42% at 88% 14%, rgba(176, 190, 212, 0.07), transparent 58%),
+      radial-gradient(ellipse 48% 36% at 45% 100%, rgba(203, 213, 225, 0.05), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  /* Floating Smoked-Glass Sidebar */
+  aside {
+    width: 246px; flex-shrink: 0;
+    background: var(--glass);
+    backdrop-filter: blur(28px) saturate(145%);
+    -webkit-backdrop-filter: blur(28px) saturate(145%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow), var(--specular);
+    padding: 16px 12px; display: flex; flex-direction: column; gap: 5px;
+    height: calc(100vh - 28px); position: sticky; top: 14px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 11px; padding: 4px 6px 14px;
+    border-bottom: 1px solid var(--border); margin-bottom: 8px;
+  }
+  .brand img {
+    width: 38px; height: 38px; border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  }
+  .brand-title { font-size: 15px; font-weight: 800; letter-spacing: 0.5px; color: #F5F7FA; }
+  .brand-title span { color: var(--muted); font-weight: 500; letter-spacing: 1.8px; font-size: 11px; display: block; margin-top: 1px; }
+  .nav-btn {
+    width: 100%; text-align: left; background: transparent; border: 1px solid transparent;
+    color: var(--muted); padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    cursor: pointer; transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  }
+  .nav-btn:hover {
+    color: var(--text); background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.07);
+  }
+  .nav-btn.active {
+    color: #F5F7FA;
+    background: rgba(231, 241, 254, 0.14);
+    border: 1px solid rgba(231, 241, 254, 0.24);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    font-weight: 700;
+  }
+  .sidebar-footer {
+    margin-top: auto; padding: 11px 10px 4px; border-top: 1px solid var(--border);
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 11px; color: var(--muted); line-height: 1.55;
+  }
+
+  /* Main Glass Canvas */
+  main { flex: 1; padding: 6px 10px 24px 6px; overflow-y: auto; max-width: 1280px; }
+  .tab { display: none; }
+  .tab.active { display: block; }
+  h1 { margin: 0 0 4px; font-size: 21px; font-weight: 700; letter-spacing: -0.2px; color: #F5F7FA; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 16px; }
+  .panel {
+    background: var(--glass);
+    backdrop-filter: blur(28px) saturate(145%);
+    -webkit-backdrop-filter: blur(28px) saturate(145%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow), var(--specular);
+    padding: 18px; margin-bottom: 14px;
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .metric {
+    background: rgba(12, 14, 18, 0.62);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border-radius: 12px; padding: 12px 14px;
+  }
+  .metric label { display: block; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; }
+  .metric strong {
+    font-family: Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums;
+    font-size: 20px; margin-top: 4px; display: block; color: #F5F7FA;
+  }
+
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; flex: 1; min-width: 170px; }
+  .field label { font-size: 11px; font-weight: 600; letter-spacing: 0.4px; color: var(--muted); }
+  input, select, textarea {
+    background: rgba(10, 12, 16, 0.72); border: 1px solid rgba(255, 255, 255, 0.10); color: var(--text);
+    padding: 8px 11px; border-radius: 8px; font-size: 13px; width: 100%;
+    transition: border-color 0.12s ease;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--border-bright); }
+  button.btn {
+    background: rgba(24, 28, 36, 0.68);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: var(--text); padding: 8px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+  button.btn:hover { border-color: var(--border-bright); background: var(--glass-hover); }
+  button.btn.primary {
+    background: var(--titanium); color: #11151C; border: 1px solid #FFFFFF; font-weight: 700;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 0 #FFFFFF;
+  }
+  button.btn.primary:hover { background: #FFFFFF; color: #06070A; }
+  button.btn.danger { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.42); color: #FCA5A5; }
+  button.btn.danger:hover { background: rgba(248, 113, 113, 0.24); border-color: #F87171; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 6px 0; cursor: pointer; }
+  .chk input { width: auto; }
+  pre.out {
+    background: rgba(8, 10, 14, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 12px; padding: 14px;
+    font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: #DCE2EC; white-space: pre-wrap;
+    max-height: 360px; overflow-y: auto; margin: 12px 0 0;
+  }
+  .badge {
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(255, 255, 255, 0.07); color: #DCE2EC; border: 1px solid rgba(255, 255, 255, 0.14);
+    font-family: Consolas, monospace;
+  }
+  .badge.ok { background: rgba(52, 211, 153, 0.14); color: #6EE7B7; border-color: rgba(52, 211, 153, 0.36); }
+  .cam-wrap {
+    margin-top: 12px; border-radius: 12px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.12); display: none; background: #050608;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+  .cam-wrap img { width: 100%; max-height: 280px; object-fit: cover; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; }
+  @media (max-width: 820px) {
+    body { flex-direction: column; }
+    aside { width: 100%; height: auto; position: static; }
+  }
+</style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <img src="boss_icon.png" alt="BoSs Studio" onerror="this.style.display='none'" />
+      <div class="brand-title">BoSs <span>POWER SUITE</span></div>
+    </div>
+    <button class="nav-btn active" onclick="showTab('fleet', this)">Tailscale &amp; QIDI Box</button>
+    <button class="nav-btn" onclick="showTab('ai', this)">AI Print Doctor &amp; MCP</button>
+    <button class="nav-btn" onclick="showTab('mesh', this)">3D Mesh Tools</button>
+    <button class="nav-btn" onclick="showTab('calib', this)">Calibration Wizard</button>
+    <button class="nav-btn" onclick="showTab('nonlinear', this)">Nonlinear Slicer</button>
+    <button class="nav-btn" onclick="showTab('postproc', this)">G-code Post-Processor</button>
+    <button class="nav-btn" onclick="showTab('batch', this)">Batch Slicer &amp; Spools</button>
+    <div class="sidebar-footer" id="sysStatus">Connecting to local hub...</div>
+  </aside>
+
+  <main>
+    <!-- 1. TAILSCALE & QIDI BOX -->
+    <section id="tab-fleet" class="tab active">
+      <h1>Tailscale Remote &amp; LAN QIDI Q2 Control</h1>
+      <div class="subtitle">CORS-free local + Tailscale Moonraker control, live camera, remote .gcode print upload, and QIDI Box without cloud login.</div>
+
+      <div class="panel">
+        <div class="row">
+          <div class="field" style="max-width:260px">
+            <label>Active Printer IP (LAN or Tailscale 100.x.y.z)</label>
+            <input id="q2Ip" placeholder="100.x.y.z:7125 or 192.168.1.x:7125" />
+          </div>
+          <button class="btn primary" onclick="discoverTailscale()">Auto-Discover on Tailscale</button>
+          <button class="btn" onclick="pollQ2()">Check Live Status</button>
+          <button class="btn" onclick="toggleCam()">Toggle Camera</button>
+          <button class="btn" onclick="openFluidd()">Open Fluidd</button>
+          <span id="q2Badge" class="badge">IDLE</span>
+        </div>
+
+        <div class="grid3" style="margin-top:12px">
+          <div class="metric"><label>Nozzle</label><strong id="mNozzle">--</strong></div>
+          <div class="metric"><label>Hot Bed</label><strong id="mBed">--</strong></div>
+          <div class="metric"><label>Chamber</label><strong id="mChamber">--</strong></div>
+        </div>
+        <div id="mJob" style="font-size:13px;color:var(--muted);margin-top:10px">No active telemetry yet. Click Auto-Discover on Tailscale or enter your Q2 IP.</div>
+        <div id="camWrap" class="cam-wrap"><img id="camImg" alt="QIDI Q2 Camera" /></div>
+      </div>
+
+      <div class="grid2">
+        <div class="panel">
+          <strong>QIDI Box Direct Control &amp; Filament Dryer</strong>
+          <div class="row" style="margin-top:10px">
+            <button class="btn primary" onclick="sendQ2('SAVE_VARIABLE VARIABLE=enable_box VALUE=1')">Enable Box</button>
+            <button class="btn" onclick="sendQ2('SAVE_VARIABLE VARIABLE=enable_box VALUE=0')">Disable Box</button>
+            <button class="btn" onclick="sendQ2('PAUSE')">Pause</button>
+            <button class="btn" onclick="sendQ2('RESUME')">Resume</button>
+            <button class="btn danger" onclick="sendQ2('CANCEL_PRINT')">Cancel</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" onclick="sendQ2('LOAD_FILAMENT_CONTROL SLOT=0')">Load S1</button>
+            <button class="btn" onclick="sendQ2('LOAD_FILAMENT_CONTROL SLOT=1')">Load S2</button>
+            <button class="btn" onclick="sendQ2('LOAD_FILAMENT_CONTROL SLOT=2')">Load S3</button>
+            <button class="btn" onclick="sendQ2('LOAD_FILAMENT_CONTROL SLOT=3')">Load S4</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button class="btn" onclick="sendQ2('UNLOAD_FILAMENT_CONTROL SLOT=0')">Unload S1</button>
+            <button class="btn" onclick="sendQ2('READ_RFID SLOT=0')">RFID S1</button>
+            <button class="btn" onclick="sendQ2('SET_GCODE_OFFSET Z_ADJUST=-0.02 MOVE=1')">Z -0.02</button>
+            <button class="btn" onclick="sendQ2('SET_GCODE_OFFSET Z_ADJUST=+0.02 MOVE=1')">Z +0.02</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <input id="dryTemp" type="number" value="55" style="width:74px" />
+            <input id="dryHrs" type="number" value="4" style="width:64px" />
+            <button class="btn" onclick="sendQ2(`SAVE_VARIABLE VARIABLE=BOX_DRYING_ROLL_ENABLE VALUE=1\nBOX_START_DRYING BOX=0 TIME=${dryHrs.value} TEMP=${dryTemp.value}`)">Start Box Drying</button>
+            <button class="btn" onclick="sendQ2('BOX_STOP_DRYING BOX=0')">Stop Dry</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <strong>Remote Print Upload (Over Tailscale / LAN) &amp; Plate Preheat</strong>
+          <div class="field" style="margin-top:10px">
+            <label>Local .gcode File Path</label>
+            <input id="upPath" placeholder="C:\Users\Abdulbosit\Documents\model.gcode" />
+          </div>
+          <div class="row">
+            <select id="upSlot" style="width:160px">
+              <option value="0">QIDI Box Slot 1</option>
+              <option value="1">QIDI Box Slot 2</option>
+              <option value="2">QIDI Box Slot 3</option>
+              <option value="3">QIDI Box Slot 4</option>
+              <option value="-1">External Spool</option>
+            </select>
+            <button class="btn primary" onclick="uploadPrint(true)">Upload &amp; Start Print</button>
+            <button class="btn" onclick="uploadPrint(false)">Upload Only</button>
+          </div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" onclick="sendQ2('SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=60')">Carbon/Diamond PLA (60°C)</button>
+            <button class="btn" onclick="sendQ2('SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=78')">Carbon PETG (78°C)</button>
+            <button class="btn" onclick="sendQ2('SET_HEATER_TEMPERATURE HEATER=heater_bed TARGET=105\nSET_HEATER_TEMPERATURE HEATER=chamber TARGET=55')">PEI ABS (105°C+55°C)</button>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <input id="rawCmd" placeholder="Direct Klipper G-code (e.g. G28 or BED_MESH_CALIBRATE)" style="flex:1" />
+            <button class="btn" onclick="sendQ2(rawCmd.value); rawCmd.value=''">Send</button>
+          </div>
+        </div>
+      </div>
+      <pre id="fleetOut" class="out">Ready.</pre>
+    </section>
+
+    <!-- 2. AI PRINT DOCTOR & MCP -->
+    <section id="tab-ai" class="tab">
+      <h1>AI Print Doctor &amp; BoSs MCP Server</h1>
+      <div class="subtitle">Audit any .gcode, .3mf, or .stl against your PEO Diamond / PET Carbon / Textured PEI plates + optional Gemini API deep diagnosis.</div>
+      <div class="panel">
+        <div class="row">
+          <div class="field"><label>File Path (.gcode / .3mf / .stl)</label><input id="aiFile" placeholder="C:\path\to\model.gcode" /></div>
+          <div class="field" style="max-width:200px">
+            <label>Build Plate</label>
+            <select id="aiPlate">
+              <option value="pet_carbon">PET Carbon Fiber Plate</option>
+              <option value="peo_diamond">PEO Diamond Effect Plate</option>
+              <option value="textured_pei">Textured PEI Plate</option>
+            </select>
+          </div>
+          <div class="field" style="max-width:130px"><label>Filament</label><input id="aiFil" value="PLA" /></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Question / Print Issue (optional)</label><input id="aiQuestion" placeholder="e.g. Corners lifting on Carbon plate, or how to reduce QIDI Box purge waste?" /></div>
+          <div class="field" style="max-width:260px"><label>Gemini API Key (optional, saved locally)</label><input id="aiKey" type="password" placeholder="AIza... (from Google AI Studio)" /></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick="runAiDoctor()">Analyze Setup &amp; Diagnose</button>
+          <button class="btn" onclick="copyMcpConfig()">Copy BoSs Studio MCP JSON Config</button>
+        </div>
+        <pre id="aiOut" class="out">Enter a .gcode, .3mf, or .stl file path above to run the engineering &amp; AI audit.</pre>
+      </div>
+    </section>
+
+    <!-- 3. 3D MESH TOOLS -->
+    <section id="tab-mesh" class="tab">
+      <h1>3D Mesh / Model Tools</h1>
+      <div class="subtitle">Inspect STL dimensions, QIDI Q2 fit (270×270×256 mm), overhang %, bed contact area, volume/weight, and run 1-click Auto-Orient or Scale.</div>
+      <div class="panel">
+        <div class="row">
+          <div class="field"><label>Input STL File Path</label><input id="meshPath" placeholder="C:\path\to\part.stl" /></div>
+          <div class="field" style="max-width:130px"><label>Filament</label><input id="meshFil" value="PLA" /></div>
+          <div class="field" style="max-width:130px"><label>Scale Factor</label><input id="meshScale" type="number" step="0.05" value="1.0" /></div>
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick="meshAnalyze()">Analyze STL</button>
+          <button class="btn" onclick="meshTransform('auto_orient')">Auto-Orient (Min Supports / Max Bed Contact)</button>
+          <button class="btn" onclick="meshTransform('scale')">Scale &amp; Center on Q2 Bed</button>
+        </div>
+        <pre id="meshOut" class="out">Results will appear here.</pre>
+      </div>
+    </section>
+
+    <!-- 4. CALIBRATION WIZARD -->
+    <section id="tab-calib" class="tab">
+      <h1>QIDI Q2 Combo Calibration Wizard</h1>
+      <div class="subtitle">Generate ready-to-print Klipper G-code tests tuned for your QIDI Q2, Carbon/Diamond plates, and QIDI Box — optionally send straight to printer!</div>
+      <div class="panel">
+        <div class="row">
+          <div class="field">
+            <label>Calibration Test</label>
+            <select id="calType">
+              <option value="first_layer">5-Patch First Layer (Carbon / Diamond Pattern Test)</option>
+              <option value="pressure_advance">Klipper Pressure Advance Sweep (0.000 - 0.080)</option>
+              <option value="temp_tower">Temperature Tower (230°C -> 190°C)</option>
+              <option value="retraction">Twin-Pillar Retraction Tower (0.2 - 1.6 mm)</option>
+              <option value="vfa_speed">VFA Speed Sweep (60 - 350 mm/s)</option>
+              <option value="tolerance">20mm Dimensional &amp; 0.15/0.20/0.30mm Clearance Gauge</option>
+            </select>
+          </div>
+          <div class="field" style="max-width:180px">
+            <label>Build Plate</label>
+            <select id="calPlate">
+              <option value="pet_carbon">PET Carbon Fiber</option>
+              <option value="peo_diamond">PEO Diamond</option>
+              <option value="textured_pei">Textured PEI</option>
+            </select>
+          </div>
+          <div class="field" style="max-width:110px"><label>Nozzle °C</label><input id="calNoz" type="number" value="215" /></div>
+          <div class="field" style="max-width:110px"><label>Bed °C</label><input id="calBed" type="number" value="60" /></div>
+          <div class="field" style="max-width:140px">
+            <label>QIDI Box Slot</label>
+            <select id="calSlot">
+              <option value="">None / External</option>
+              <option value="0">Slot 1 (T0)</option>
+              <option value="1">Slot 2 (T1)</option>
+              <option value="2">Slot 3 (T2)</option>
+              <option value="3">Slot 4 (T3)</option>
+            </select>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn primary" onclick="genCalib(false)">Generate Calibration G-code</button>
+          <button class="btn" onclick="genCalib(true)">Generate &amp; Send to QIDI Q2</button>
+        </div>
+        <pre id="calOut" class="out">Generated files save automatically to Documents\BoSsStudio_Output.</pre>
+      </div>
+    </section>
+
+    <!-- 5. NONLINEAR & CUSTOM SLICER -->
+    <section id="tab-nonlinear" class="tab">
+      <h1>Nonlinear &amp; Non-Planar Slicing Engine</h1>
+      <div class="subtitle">Support-free 60°–85° Conical Slicing (Pre-Warp STL -> Slice in BoSs Studio -> Un-Warp G-code) and 3D Sine-Wave Interlocking Layers (nozzle-safe &le; 18°).</div>
+      <div class="panel">
+        <div class="row">
+          <div class="field">
+            <label>Nonlinear Mode</label>
+            <select id="nlMode">
+              <option value="conical_prewarp">Step 1: Conical Pre-Warp STL (Before Slicing)</option>
+              <option value="conical_unwarp">Step 2: Conical Un-Warp G-code (After Slicing)</option>
+              <option value="wave_interlock">3D Sine-Wave Interlocking Layers (Boosts Z Strength)</option>
+            </select>
+          </div>
+          <div class="field"><label>Input File (.stl for Pre-Warp, .gcode for Un-Warp / Wave)</label><input id="nlInput" placeholder="C:\path\to\model.stl or model.gcode" /></div>
+        </div>
+        <div class="row">
+          <div class="field" style="max-width:170px"><label>Cone Angle (8°–18° safe)</label><input id="nlAngle" type="number" min="4" max="18" step="0.5" value="16" /></div>
+          <div class="field" style="max-width:170px"><label>Wave Amplitude (mm)</label><input id="nlAmp" type="number" step="0.05" value="0.25" /></div>
+          <div class="field" style="max-width:170px"><label>Wave Length (mm)</label><input id="nlLen" type="number" step="1" value="12" /></div>
+        </div>
+        <button class="btn primary" onclick="runNonlinear()">Run Nonlinear Slicer</button>
+        <pre id="nlOut" class="out">Conical workflow: (1) Conical Pre-Warp your STL -> (2) Slice in BoSs Studio with supports OFF -> (3) Conical Un-Warp the G-code.</pre>
+      </div>
+    </section>
+
+    <!-- 6. G-CODE POST-PROCESSOR -->
+    <section id="tab-postproc" class="tab">
+      <h1>G-code Post-Processor Suite</h1>
+      <div class="subtitle">Optimize sliced G-code for QIDI Box low-waste flushing, Carbon/Diamond plate protection, Brick-Layer Z-interlocking, and Klipper Pressure Advance.</div>
+      <div class="panel">
+        <div class="field"><label>Input .gcode File Path</label><input id="ppInput" placeholder="C:\path\to\sliced.gcode" /></div>
+        <div class="row">
+          <div class="field" style="max-width:200px"><label>QIDI Box Purge Scale (0.50 - 1.00)</label><input id="ppPurge" type="number" step="0.05" min="0.4" max="1.2" value="0.75" /></div>
+          <div class="field" style="max-width:200px"><label>Inject Klipper PA (optional)</label><input id="ppPa" placeholder="e.g. 0.032" /></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="ppPlate" checked /> Carbon / Diamond Plate Guard (cap bed &le; 85°C, slow layer-1 &le; 25mm/s, layer-1 fan OFF)</label>
+        <label class="chk"><input type="checkbox" id="ppBrick" /> Brick-Layer Z-Interlocking (+0.5 layer-height inner wall shift for stronger Z bonding)</label>
+        <div style="margin-top:12px"><button class="btn primary" onclick="runPostProc()">Process G-code</button></div>
+        <pre id="ppOut" class="out">Ready.</pre>
+      </div>
+    </section>
+
+    <!-- 7. BATCH SLICER & COST / SPOOLS -->
+    <section id="tab-batch" class="tab">
+      <h1>Batch Slicer, Print Cost &amp; Filament Spools</h1>
+      <div class="subtitle">Slice entire folders of .stl / .3mf models automatically, estimate print costs, and track your QIDI Box filament spool weights.</div>
+      <div class="grid2">
+        <div class="panel">
+          <strong>Batch Slicer</strong>
+          <div class="field" style="margin-top:10px"><label>Input Folder (.stl / .3mf)</label><input id="bIn" placeholder="C:\Users\Abdulbosit\Documents\Models" /></div>
+          <div class="field"><label>Output Folder (optional)</label><input id="bOut" placeholder="Leave blank for Documents\BoSsStudio_Output\batch_out" /></div>
+          <div class="row">
+            <button class="btn primary" onclick="runBatch(false)">Batch Slice Folder</button>
+            <button class="btn" onclick="runBatch(true)">Dry-Run Analyze Only</button>
+          </div>
+          <pre id="batchOut" class="out">Ready.</pre>
+        </div>
+
+        <div class="panel">
+          <strong>Print Cost Calculator</strong>
+          <div class="field" style="margin-top:10px"><label>Sliced .gcode Path</label><input id="cPath" placeholder="C:\path\to\model.gcode" /></div>
+          <div class="row">
+            <div class="field"><label>Filament</label><input id="cFil" value="PLA" /></div>
+            <div class="field"><label>$/kg</label><input id="cPrice" type="number" value="18" /></div>
+            <div class="field"><label>$/kWh</label><input id="cKwh" type="number" step="0.01" value="0.12" /></div>
+            <div class="field"><label>Markup x</label><input id="cMarkup" type="number" step="0.1" value="1.5" /></div>
+          </div>
+          <button class="btn primary" onclick="calcCost()">Calculate Print Cost</button>
+          <pre id="costOut" class="out">Ready.</pre>
+        </div>
+      </div>
+
+      <div class="panel">
+        <strong>Filament Spool Inventory (QIDI Box &amp; Shelf)</strong>
+        <div class="row" style="margin-top:10px">
+          <input id="spName" placeholder="Spool Name (e.g. QIDI PLA Rapido Black)" style="flex:2" />
+          <input id="spSlot" placeholder="Slot (Box S1 / Shelf)" style="width:130px" />
+          <input id="spGrams" type="number" value="1000" placeholder="Remaining g" style="width:110px" />
+          <button class="btn primary" onclick="addSpool()">+ Add Spool</button>
+        </div>
+        <table id="spoolTbl"><thead><tr><th>Spool</th><th>Location</th><th>Remaining</th><th>Action</th></tr></thead><tbody></tbody></table>
+      </div>
+    </section>
+  </main>
+
+<script>
+let healthInfo = {};
+let spools = [];
+
+function showTab(name, btn) {
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-" + name).classList.add("active");
+  btn.classList.add("active");
+}
+
+async function api(url, payload) {
+  const opts = payload ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) } : {};
+  const r = await fetch(url, opts);
+  return await r.json();
+}
+
+async function init() {
+  const savedIp = localStorage.getItem("boss_q2_ip");
+  if (savedIp) document.getElementById("q2Ip").value = savedIp;
+  const savedKey = localStorage.getItem("boss_gemini_key");
+  if (savedKey) document.getElementById("aiKey").value = savedKey;
+
+  healthInfo = await api("/api/health");
+  document.getElementById("sysStatus").innerHTML =
+    `Hub: <strong>Online</strong><br>Slicer CLI: ${healthInfo.slicer_cli ? "Ready" : "Not found"}<br>Tailscale: ${healthInfo.tailscale_cli ? "Installed" : "Missing"}`;
+  const sp = await api("/api/spools");
+  spools = sp.spools || [];
+  renderSpools();
+}
+
+async function discoverTailscale() {
+  fleetOut.textContent = "Scanning Tailscale Tailnet & probing Moonraker (:7125)...";
+  const res = await api("/api/tailscale/discover");
+  fleetOut.textContent = JSON.stringify(res, null, 2);
+  if (res.printers && res.printers.length) {
+    const ip = res.printers[0].ip + ":7125";
+    q2Ip.value = ip;
+    localStorage.setItem("boss_q2_ip", ip);
+    pollQ2();
+  }
+}
+
+async function pollQ2() {
+  const ip = q2Ip.value.trim();
+  if (!ip) return;
+  localStorage.setItem("boss_q2_ip", ip);
+  const res = await api("/api/printer/proxy", {
+    ip,
+    endpoint: "/printer/objects/query?extruder&heater_bed&heater_generic%20chamber&print_stats&virtual_sdcard&save_variables"
+  });
+  if (!res.ok) { fleetOut.textContent = "Error: " + res.error; q2Badge.textContent = "OFFLINE"; return; }
+  const st = res.data?.result?.status || {};
+  mNozzle.textContent = `${(st.extruder?.temperature ?? 0).toFixed(1)}° / ${st.extruder?.target ?? 0}°`;
+  mBed.textContent = `${(st.heater_bed?.temperature ?? 0).toFixed(1)}° / ${st.heater_bed?.target ?? 0}°`;
+  const ch = st["heater_generic chamber"];
+  mChamber.textContent = ch ? `${(ch.temperature ?? 0).toFixed(1)}° / ${ch.target ?? 0}°` : "—";
+  const pstate = st.print_stats?.state || "standby";
+  const pct = Math.round((st.virtual_sdcard?.progress || 0) * 100);
+  mJob.textContent = st.print_stats?.filename ? `${st.print_stats.filename} (${pct}%)` : `Connected (${pstate})`;
+  q2Badge.textContent = pstate.toUpperCase();
+  q2Badge.className = "badge ok";
+  fleetOut.textContent = JSON.stringify(st, null, 2);
+}
+
+async function sendQ2(script) {
+  const ip = q2Ip.value.trim();
+  if (!ip || !script) { fleetOut.textContent = "Enter your QIDI Q2 IP first."; return; }
+  localStorage.setItem("boss_q2_ip", ip);
+  const res = await api("/api/printer/proxy", { ip, method: "POST", endpoint: "/printer/gcode/script", payload: { script } });
+  fleetOut.textContent = JSON.stringify(res, null, 2);
+  setTimeout(pollQ2, 500);
+}
+
+async function uploadPrint(startNow) {
+  const ip = q2Ip.value.trim();
+  const fp = upPath.value.trim();
+  if (!ip || !fp) { fleetOut.textContent = "Provide both Printer IP and .gcode file path."; return; }
+  fleetOut.textContent = "Uploading via Moonraker...";
+  const res = await api("/api/printer/upload", { ip, file_path: fp, start_print: startNow, qidi_box_slot: parseInt(upSlot.value, 10) });
+  fleetOut.textContent = JSON.stringify(res, null, 2);
+}
+
+function toggleCam() {
+  const ip = q2Ip.value.trim();
+  if (!ip) return;
+  if (camWrap.style.display === "block") { camWrap.style.display = "none"; camImg.src = ""; return; }
+  const host = ip.replace(/^https?:\/\//, "").split(":")[0];
+  camWrap.style.display = "block";
+  camImg.src = `http://${host}:10088/webcam/?action=stream`;
+  camImg.onerror = () => { camImg.src = `http://${host}:8080/?action=stream`; };
+}
+
+function openFluidd() {
+  const ip = q2Ip.value.trim();
+  if (!ip) return;
+  const host = ip.replace(/^https?:\/\//, "").split(":")[0];
+  window.open(`http://${host}:10088`, "_blank");
+}
+
+async function runAiDoctor() {
+  if (aiKey.value.trim()) localStorage.setItem("boss_gemini_key", aiKey.value.trim());
+  aiOut.textContent = "Analyzing...";
+  const res = await api("/api/analyze/print", {
+    file_path: aiFile.value.trim(),
+    bed_plate: aiPlate.value,
+    filament: aiFil.value,
+    question: aiQuestion.value,
+    gemini_api_key: aiKey.value.trim()
+  });
+  aiOut.textContent = res.ai_advice
+    ? `=== AI DIAGNOSIS ===\n${res.ai_advice}\n\n=== AUDIT DATA ===\n${JSON.stringify(res.audit, null, 2)}`
+    : JSON.stringify(res, null, 2);
+}
+
+function copyMcpConfig() {
+  const cfg = {
+    mcpServers: {
+      "boss-studio": {
+        command: "py",
+        args: [healthInfo.mcp_script || "C:\\Users\\Abdulbosit\\AppData\\Local\\BoSsStudio\\boss_mcp\\boss_studio_mcp.py"],
+        env: { QIDI_Q2_IP: q2Ip.value.trim() || "100.x.y.z" }
+      }
+    }
+  };
+  const txt = JSON.stringify(cfg, null, 2);
+  navigator.clipboard?.writeText(txt);
+  aiOut.textContent = "Copied MCP config to clipboard!\n\n" + txt;
+}
+
+async function meshAnalyze() {
+  meshOut.textContent = "Analyzing STL...";
+  const res = await api("/api/mesh/analyze", { stl_path: meshPath.value.trim(), filament: meshFil.value });
+  meshOut.textContent = JSON.stringify(res, null, 2);
+}
+
+async function meshTransform(mode) {
+  meshOut.textContent = `Running ${mode}...`;
+  const res = await api("/api/mesh/orient", { stl_path: meshPath.value.trim(), mode, scale_factor: parseFloat(meshScale.value || "1") });
+  meshOut.textContent = JSON.stringify(res, null, 2);
+}
+
+async function genCalib(sendNow) {
+  calOut.textContent = "Generating calibration G-code...";
+  const res = await api("/api/calibration/generate", {
+    test_type: calType.value,
+    plate: calPlate.value,
+    nozzle_temp: parseInt(calNoz.value, 10),
+    bed_temp: parseInt(calBed.value, 10),
+    box_slot: calSlot.value,
+    send_to_ip: sendNow ? q2Ip.value.trim() : "",
+    start_print: false
+  });
+  calOut.textContent = JSON.stringify(res, null, 2);
+}
+
+async function runNonlinear() {
+  nlOut.textContent = "Running nonlinear transform...";
+  const res = await api("/api/nonlinear", {
+    mode: nlMode.value,
+    input_path: nlInput.value.trim(),
+    angle: parseFloat(nlAngle.value),
+    amplitude: parseFloat(nlAmp.value),
+    wavelength: parseFloat(nlLen.value)
+  });
+  nlOut.textContent = JSON.stringify(res, null, 2);
+}
+
+async function runPostProc() {
+  ppOut.textContent = "Processing G-code...";
+  const res = await api("/api/postprocess", {
+    gcode_path: ppInput.value.trim(),
+    qidi_box_purge_scale: parseFloat(ppPurge.value),
+    carbon_diamond_plate: ppPlate.checked,
+    brick_layers: ppBrick.checked,
+    pressure_advance: ppPa.value.trim()
+  });
+  ppOut.textContent = JSON.stringify(res, null, 2);
+}
+
+async function runBatch(dryRun) {
+  batchOut.textContent = "Running batch slicer...";
+  const res = await api("/api/batch/slice", { input_dir: bIn.value.trim(), output_dir: bOut.value.trim(), dry_run: dryRun });
+  batchOut.textContent = JSON.stringify(res, null, 2);
+}
+
+async function calcCost() {
+  costOut.textContent = "Estimating cost...";
+  const res = await api("/api/cost/estimate", {
+    gcode_path: cPath.value.trim(),
+    filament: cFil.value,
+    price_kg: parseFloat(cPrice.value),
+    kwh_price: parseFloat(cKwh.value),
+    markup: parseFloat(cMarkup.value)
+  });
+  costOut.textContent = JSON.stringify(res, null, 2);
+}
+
+function renderSpools() {
+  const tb = document.querySelector("#spoolTbl tbody");
+  tb.innerHTML = spools.map((s, i) => `
+    <tr>
+      <td>${s.name}</td>
+      <td>${s.slot}</td>
+      <td>${s.grams} g</td>
+      <td>
+        <button class="btn" onclick="adjustSpool(${i}, -50)">-50g</button>
+        <button class="btn danger" onclick="delSpool(${i})">Remove</button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+async function addSpool() {
+  if (!spName.value.trim()) return;
+  spools.push({ name: spName.value.trim(), slot: spSlot.value.trim() || "Shelf", grams: parseInt(spGrams.value || "1000", 10) });
+  spName.value = "";
+  await api("/api/spools", { spools });
+  renderSpools();
+}
+
+async function adjustSpool(idx, delta) {
+  spools[idx].grams = Math.max(0, (spools[idx].grams || 0) + delta);
+  await api("/api/spools", { spools });
+  renderSpools();
+}
+
+async function delSpool(idx) {
+  spools.splice(idx, 1);
+  await api("/api/spools", { spools });
+  renderSpools();
+}
+
+init();
+</script>
+</body>
+</html>

@@ -253,8 +253,22 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     // Enable DWM hardware-accelerated compositing for this borderless window.
     // Without this, dragging the window by the title bar causes lag because
     // DWM can't efficiently composite a frameless window during drag.
+    HWND hwnd = (HWND)GetHandle();
     MARGINS margins = {0, 0, 0, 1};
-    DwmExtendFrameIntoClientArea((HWND)GetHandle(), &margins);
+    DwmExtendFrameIntoClientArea(hwnd, &margins);
+
+    // BoSs Studio: Enable Windows 11 native dark chrome, rounded frame & smoked-titanium border
+    // (Using numeric DWM attributes so it compiles cleanly across all Windows SDK versions; ignored safely on older OS)
+    const BOOL dark_mode = TRUE;
+    DwmSetWindowAttribute(hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark_mode, sizeof(dark_mode));
+    const DWORD corner_pref = 2 /*DWMWCP_ROUND*/;
+    DwmSetWindowAttribute(hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, &corner_pref, sizeof(corner_pref));
+    const COLORREF border_color = RGB(0x2A, 0x2F, 0x3A);
+    DwmSetWindowAttribute(hwnd, 34 /*DWMWA_BORDER_COLOR*/, &border_color, sizeof(border_color));
+    const COLORREF caption_color = RGB(0x0E, 0x11, 0x17);
+    DwmSetWindowAttribute(hwnd, 35 /*DWMWA_CAPTION_COLOR*/, &caption_color, sizeof(caption_color));
+    const DWORD backdrop_type = 3 /*DWMSBT_TRANSIENTWINDOW / Acrylic*/;
+    DwmSetWindowAttribute(hwnd, 38 /*DWMWA_SYSTEMBACKDROP_TYPE*/, &backdrop_type, sizeof(backdrop_type));
 
     // Lock / unlock notices, logged in MSWWindowProc to place display changes on a timeline.
     if (!::WTSRegisterSessionNotification((HWND)GetHandle(), NOTIFY_FOR_THIS_SESSION))
@@ -4074,6 +4088,17 @@ void MainFrame::init_menubar_as_editor()
     //m_topbar->AddDropDownMenuItem(config_item);
     // BoSs Studio: Custom Tools & Marketplace Menu
     wxMenu* bossToolsMenu = new wxMenu();
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("BoSs Power Suite (AI, Tailscale, Calib, Nonlinear)"), wxT("Launch BoSs Studio 7-tab Power Suite"),
+        [](wxCommandEvent &) {
+            wxString bat = from_u8(resources_dir() + "/../boss_tools/launch_boss_suite.bat");
+            bat.Replace("/", "\\");
+            if (wxFileExists(bat)) {
+                wxExecute(wxString::Format("cmd /c start \"\" \"%s\"", bat), wxEXEC_ASYNC | wxEXEC_HIDE_CONSOLE);
+            } else {
+                wxLaunchDefaultBrowser(wxT("http://127.0.0.1:17420/"));
+            }
+        }, "", nullptr, []() { return true; }, this);
     append_menu_item(
         bossToolsMenu, wxID_ANY, wxT("LAN Fleet & QIDI Box Dashboard"), wxT("Open local LAN QIDI Q2 & QIDI Box control dashboard"),
         [](wxCommandEvent &) {

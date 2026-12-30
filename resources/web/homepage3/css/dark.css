@@ -1,269 +1,428 @@
-html,body
-{
-	background-color:#0F1116;
-	color:#F3F5F9;
+/* ==========================================================================
+   BoSs Studio — Dark Smoked-Glass Glassmorphism Theme (Home Screen)
+   Preserves QIDI Studio Home layout & JS hooks; replaces stock blue/flat grey
+   with frosted smoked obsidian glass, specular 1px top edges, and titanium accents.
+   ========================================================================== */
+
+html, body {
+	background-color: #06070A;
+	background-image:
+		radial-gradient(ellipse 68% 45% at 14% 0%, rgba(231, 241, 254, 0.085), transparent 62%),
+		radial-gradient(ellipse 52% 40% at 88% 12%, rgba(180, 194, 214, 0.065), transparent 60%),
+		radial-gradient(ellipse 46% 36% at 50% 100%, rgba(203, 213, 225, 0.045), transparent 68%);
+	background-attachment: fixed;
+	color: #F1F4F9;
 }
 
-*
-{
-	border-color: #252B3A;
+* {
+	border-color: rgba(255, 255, 255, 0.09);
 }
 
-.TextS1
-{
-	color:#F3F5F9;
+.TextS1 {
+	color: #F1F4F9;
 }
 
-.TextS2
-{
-	color:#B8C2D6;
+.TextS2 {
+	color: #949CAD;
 }
 
-.DropdownBG
-{
-	background: #1B202C;
+.TextS3 {
+	color: #6B7280;
 }
 
-.DropdownHeaderBG
-{
-	background-color: #151923;
+/*--- Frosted Glass Dropdowns & Context Menus ---*/
+.DropdownBG {
+	background: rgba(20, 23, 29, 0.72);
+	backdrop-filter: blur(26px) saturate(140%);
+	-webkit-backdrop-filter: blur(26px) saturate(140%);
+	border: 1px solid rgba(255, 255, 255, 0.11);
+	box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.DropdownHeaderBG {
+	background-color: rgba(12, 14, 18, 0.75);
 }
 
 .DropdownFooter:hover {
-	background-color: #262D3F;
+	background-color: rgba(255, 255, 255, 0.08);
 }
 
-/*---Scrollbar----*/
+/*--- Scrollbar ---*/
 .ZScrol::-webkit-scrollbar-thumb {
-    background-color: #363F54;
-    border-radius: 6px;
+	background-color: rgba(203, 213, 225, 0.24);
+	border-radius: 6px;
+}
+
+.ZScrol::-webkit-scrollbar-thumb:hover {
+	background-color: rgba(231, 241, 254, 0.42);
 }
 
 .ZScrol::-webkit-scrollbar-track {
-    background: #0B0D12;
+	background: #06070A;
 }
 
-/*----Left Menu Button----*/
-#LoginBtn .trans
-{
-	color: #F3F5F9;
-}
-#LogoutBtn:hover
-{
-	background:#2F80FF;
-	color: #FFFFFF;
-}
-
-.BtnItem
-{
-	color:#9BA6BC;
+/*--- Primary & Secondary Action Buttons (Override stock QIDI #4479FB blue) ---*/
+.Btn_Green {
+	background: #E7F1FE !important;
+	border: 1px solid rgba(255, 255, 255, 0.85) !important;
 	border-radius: 8px;
-	transition: background-color 0.15s ease, color 0.15s ease;
+	color: #11151C !important;
+	font-weight: 700;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 #FFFFFF;
+	transition: background-color 0.14s ease, transform 0.12s ease;
 }
 
-.BtnItem:hover
-{
-	color: #FFFFFF;
-	background-color: rgba(47, 128, 255, 0.22);
+.Btn_Green:hover {
+	background: #FFFFFF !important;
+	border-color: #FFFFFF !important;
+	color: #06070A !important;
 }
 
-.BtnItem:hover .LeftIcon
-{
-	filter: brightness(300%);
+.Btn_Green img {
+	filter: brightness(0.12);
 }
 
-.BtnItemSelected
-{
-	color: #FFFFFF;
-	background: linear-gradient(90deg, #2F80FF 0%, #00A8E8 100%);
+.Btn_White {
+	background: rgba(22, 26, 34, 0.62) !important;
+	backdrop-filter: blur(22px) saturate(140%);
+	-webkit-backdrop-filter: blur(22px) saturate(140%);
+	border: 1px solid rgba(255, 255, 255, 0.12) !important;
+	border-radius: 8px;
+	color: #F1F4F9 !important;
+	font-weight: 600;
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+	transition: background-color 0.14s ease, border-color 0.14s ease;
 }
 
-.BtnItemSelected .LeftIcon
-{
-	filter: brightness(300%);
+.Btn_White:hover {
+	background: rgba(34, 40, 52, 0.78) !important;
+	border-color: rgba(231, 241, 254, 0.34) !important;
+	color: #FFFFFF !important;
 }
 
-/*-----Right Top MenuBtn-----*/
-.MenuItem:hover
-{
-	border-color: #4479FB;
-	background-color: #456ef6;
+.Btn_White img {
+	filter: invert(1) brightness(1.4);
 }
 
-#RecentClearAllBtn:hover
-{
-	color: #000;
+/*--- Left Menu Button ---*/
+#LoginBtn .trans {
+	color: #F1F4F9;
 }
 
-#recnet_context_menu
-{
-	color: #efeff0;
-	background-color:#242428;
-	border: 0px;
-	box-shadow: 0px 0px 3px #DCDCDC;
-}
-
-.searchBtn img
-{
-	filter: brightness(78%);
-}
-
-/*----User Manual------*/
-.UG_DESC
-{
-	color:#818183;
-}
-
-/*----Recent Opened----*/
-.FileImg
-{
-	background-color:#575757;
-}
-
-/*---Staff PIck----*/
-.HotModelPiece
-{
-	background-color: #4C4C55;
-}
-
-#HotModel_RIGHT_Title
-{
-	color: #818183;
-}
-
-.HotModel_click_info img
-{
-	filter: invert(1);
-}
-
-.searchBar
-{
-	border: 1px solid #5C5C5C;
-	background-color: #242428;
-}
-
-.searchInputArea
-{
-}
-
-.searchInput
-{
-	background-color: #242428;
-	caret-color: white;
+#LogoutBtn:hover {
+	background: rgba(255, 255, 255, 0.09);
 	color: #FFFFFF;
 }
 
-.searchBtn img
-{
+.BtnItem {
+	color: #949CAD;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.BtnItem:hover {
+	color: #FFFFFF;
+	background: rgba(255, 255, 255, 0.07);
+	border-color: rgba(255, 255, 255, 0.08);
+}
+
+.BtnItem:hover .LeftIcon {
+	filter: brightness(260%);
+}
+
+.BtnItemSelected {
+	color: #F5F7FA;
+	background: rgba(231, 241, 254, 0.14);
+	backdrop-filter: blur(20px);
+	-webkit-backdrop-filter: blur(20px);
+	border: 1px solid rgba(231, 241, 254, 0.24);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+	font-weight: 700;
+}
+
+.BtnItemSelected .LeftIcon {
+	filter: brightness(280%);
+}
+
+/*--- Right Top MenuBtn (Kill stock QIDI blue) ---*/
+.MenuItem {
+	border-radius: 8px;
+	border: 1px solid transparent;
+	transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.MenuItem:hover {
+	border-color: rgba(231, 241, 254, 0.28);
+	background-color: rgba(231, 241, 254, 0.14);
+	color: #FFFFFF;
+}
+
+#RecentClearAllBtn:hover {
+	color: #FFFFFF;
+	background-color: rgba(255, 255, 255, 0.10);
+}
+
+#recnet_context_menu {
+	color: #F1F4F9;
+	background: rgba(20, 23, 29, 0.80);
+	backdrop-filter: blur(26px) saturate(140%);
+	-webkit-backdrop-filter: blur(26px) saturate(140%);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 10px;
+	box-shadow: 0 16px 38px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/*--- Search Bar (Frosted Glass Input) ---*/
+.searchBar {
+	border: 1px solid rgba(255, 255, 255, 0.11);
+	background: rgba(20, 23, 29, 0.62);
+	backdrop-filter: blur(24px) saturate(140%);
+	-webkit-backdrop-filter: blur(24px) saturate(140%);
+	border-radius: 10px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 20px rgba(0, 0, 0, 0.32);
+	transition: border-color 0.15s ease;
+}
+
+.searchBar:focus-within {
+	border-color: rgba(231, 241, 254, 0.38);
+}
+
+.searchInput {
+	background-color: transparent;
+	caret-color: #E7F1FE;
+	color: #F1F4F9;
+}
+
+.searchBtn img {
 	filter: invert(100%) brightness(100);
 }
 
-/*----Makerlab-----*/
-.MakerlabItem
-{
-	border: none;
+/*--- User Manual ---*/
+.UG_DESC {
+	color: #8E96A8;
 }
 
-/*---Print History----*/
-.PrintHistoryImg
-{
-	border: 1px solid #474747;
-	background-color: #575757;
+/*--- Recent Opened & Online Models (Smoked-Glass Tiles) ---*/
+.FileItem {
+	background: rgba(20, 23, 29, 0.54);
+	backdrop-filter: blur(22px) saturate(135%);
+	-webkit-backdrop-filter: blur(22px) saturate(135%);
+	border: 1px solid rgba(255, 255, 255, 0.09);
+	border-radius: 12px;
+	padding: 8px;
+	box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+	transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-#PrintHistory_Refresh_Btn
-{
+.FileItem:hover {
+	background: rgba(30, 35, 45, 0.68);
+	border-color: rgba(231, 241, 254, 0.28);
+}
+
+.FileImg {
+	background-color: rgba(12, 14, 18, 0.85);
+	border-radius: 8px;
+	border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.HotModelPiece {
+	background: rgba(20, 23, 29, 0.58);
+	backdrop-filter: blur(22px) saturate(135%);
+	-webkit-backdrop-filter: blur(22px) saturate(135%);
+	border: 1px solid rgba(255, 255, 255, 0.09);
+	border-radius: 12px;
+	box-shadow: 0 10px 26px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+	transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.HotModelPiece:hover {
+	background: rgba(30, 35, 45, 0.72);
+	border-color: rgba(231, 241, 254, 0.28);
+}
+
+#HotModel_RIGHT_Title {
+	color: #949CAD;
+}
+
+.HotModel_click_info img {
+	filter: invert(1);
+}
+
+/*--- Makerlab & Print History ---*/
+.MakerlabItem {
+	background: rgba(20, 23, 29, 0.56);
+	backdrop-filter: blur(20px);
+	-webkit-backdrop-filter: blur(20px);
+	border: 1px solid rgba(255, 255, 255, 0.09);
+	border-radius: 12px;
+}
+
+.MakerlabTextBlock {
+	background-color: transparent;
+}
+
+.MakerlabName {
+	color: #F1F4F9;
+}
+
+.PrintHistoryImg {
+	border: 1px solid rgba(255, 255, 255, 0.10);
+	background-color: rgba(14, 17, 23, 0.85);
+}
+
+#PrintHistory_Refresh_Btn {
 	filter: invert(80%) brightness(20);
 }
 
-/*-----Hide Button-----*/
-#HideBtn
-{
+/*--- Hide Button ---*/
+#HideBtn {
 	background-image: url('../img/arrow_light_left.svg');
-	border: 1px solid rgba(48, 48, 51, 1);
-	background-color: rgba(48, 48, 51, 1);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	background-color: rgba(22, 26, 34, 0.75);
+	backdrop-filter: blur(18px);
+	-webkit-backdrop-filter: blur(18px);
 }
 
-#HideBtn:hover
-{
-	background-color: rgba(70, 70, 71, 1);
+#HideBtn:hover {
+	background-color: rgba(38, 44, 56, 0.88);
+	border-color: rgba(231, 241, 254, 0.30);
 }
 
-/*wiki.css*/
-.topicBlock{
-	background-color: #242428;
+/*--- Wiki / Academy ---*/
+.topicBlock, .card, .topicCard {
+	background: rgba(20, 23, 29, 0.56);
+	backdrop-filter: blur(22px) saturate(135%);
+	-webkit-backdrop-filter: blur(22px) saturate(135%);
+	border: 1px solid rgba(255, 255, 255, 0.09);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.card{
-	background-color: #333337;
+.academyTab {
+	color: #8E96A8;
 }
 
-.topicCard{
-	background-color: #333337;
+.academyTab:hover {
+	color: #F1F4F9;
 }
 
-.academyTab{
-	color: #818183;
+.academyTab.active {
+	color: #FFFFFF;
+	border-bottom-color: #E7F1FE;
 }
 
-.academyTab:hover{
-	color: #efeff0;
-}
-
-.academyTab.active{
-	color: #ffffff;
-	border-bottom-color: #2F80FF;
-}
-
-/*--- BoSs Studio Custom Welcome Hero ---*/
+/*--- BoSs Studio Smoked-Glass Welcome Command Bar ---*/
 #BossHeroBanner {
-	margin: 12px 24px 18px 24px;
-	padding: 18px 22px;
-	border-radius: 12px;
-	background: linear-gradient(135deg, #141925 0%, #101622 60%, #132234 100%);
-	border: 1px solid #263147;
+	margin: 8px 24px 22px 24px;
+	padding: 20px 24px;
+	border-radius: 16px;
+	background:
+		linear-gradient(100deg, rgba(12, 14, 19, 0.88) 0%, rgba(18, 21, 28, 0.68) 54%, rgba(10, 12, 16, 0.86) 100%),
+		url('../img/boss_banner.jpg') center/cover no-repeat;
+	backdrop-filter: blur(28px) saturate(145%);
+	-webkit-backdrop-filter: blur(28px) saturate(145%);
+	border: 1px solid rgba(255, 255, 255, 0.11);
+	box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 14px;
+	gap: 18px;
 }
+
+.BossHeroLeft {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.BossHeroLogo {
+	width: 54px;
+	height: 54px;
+	border-radius: 12px;
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+	object-fit: cover;
+}
+
 .BossHeroTitle {
 	font-size: 20px;
-	font-weight: 700;
-	color: #F5F8FF;
-	letter-spacing: 0.4px;
+	font-weight: 800;
+	color: #F5F7FA;
+	letter-spacing: 0.6px;
 }
+
 .BossHeroAccent {
-	color: #38BDF8;
+	color: #C4CBD8;
+	font-weight: 400;
+	letter-spacing: 2.5px;
 }
+
 .BossHeroSub {
 	font-size: 12px;
-	color: #93A2BE;
-	margin-top: 4px;
+	color: #949CAD;
+	margin-top: 3px;
+	letter-spacing: 0.3px;
 }
+
+.BossTagRow {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+
+.BossTag {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 3px 9px;
+	border-radius: 6px;
+	background: rgba(255, 255, 255, 0.06);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	color: #DCE2EC;
+}
+
+.BossTagLive {
+	background: rgba(52, 211, 153, 0.12);
+	border-color: rgba(52, 211, 153, 0.32);
+	color: #6EE7B7;
+}
+
 .BossPillRow {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
 }
+
 .BossPill {
-	padding: 6px 12px;
-	border-radius: 8px;
+	padding: 9px 15px;
+	border-radius: 9px;
 	font-size: 12px;
 	font-weight: 600;
-	color: #E2ECFF;
-	background: #1B2335;
-	border: 1px solid #2C3954;
+	color: #F1F4F9;
+	background: rgba(22, 26, 34, 0.68);
+	backdrop-filter: blur(20px);
+	-webkit-backdrop-filter: blur(20px);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 	cursor: pointer;
-	transition: border-color 0.15s ease, background-color 0.15s ease;
+	transition: border-color 0.14s ease, background-color 0.14s ease;
 }
+
 .BossPill:hover {
-	background: #23304A;
-	border-color: #38BDF8;
+	background: rgba(36, 42, 54, 0.84);
+	border-color: rgba(231, 241, 254, 0.34);
 }
+
 .BossPillPrimary {
-	background: linear-gradient(90deg, #2F80FF 0%, #00B4D8 100%);
-	border: none;
-	color: #FFFFFF;
+	background: #E7F1FE;
+	border: 1px solid #FFFFFF;
+	color: #11151C;
+	font-weight: 700;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 #FFFFFF;
+}
+
+.BossPillPrimary:hover {
+	background: #FFFFFF;
+	color: #06070A;
 }

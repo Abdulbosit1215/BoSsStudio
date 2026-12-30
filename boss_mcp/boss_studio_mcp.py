@@ -32,12 +32,16 @@ from batch_slicer import batch_slice_folder
 from calibration_wizard import (
     generate_first_layer_plate_test,
     generate_pressure_advance,
+    generate_retraction_tower,
     generate_temp_tower,
+    generate_tolerance_test,
     generate_vfa_speed_tower,
 )
 from gcode_postprocessor import process_gcode
 from mesh_tools import analyze_stl, auto_orient_stl
 from nonplanar_slicer import conical_prewarp_stl, conical_unwarp_gcode, wave_interlock_gcode
+from print_cost_tracker import estimate_gcode_cost
+from tailscale_helper import discover_tailscale_printers
 
 mcp = FastMCP("BoSs Studio")
 
@@ -265,7 +269,7 @@ def generate_calibration_test(
     plate: str = "pet_carbon",
     box_slot: int | None = None,
 ) -> dict[str, str]:
-    """Generate ready-to-print QIDI Q2 calibration G-code (pressure_advance, first_layer, temp_tower, vfa_speed)."""
+    """Generate ready-to-print QIDI Q2 calibration G-code (pressure_advance, first_layer, temp_tower, vfa_speed, retraction, tolerance)."""
     t = test_type.strip().lower()
     if t == "pressure_advance":
         out = generate_pressure_advance(output_gcode_path, nozzle_temp, bed_temp, box_slot=box_slot)
@@ -275,8 +279,12 @@ def generate_calibration_test(
         out = generate_temp_tower(output_gcode_path, bed_temp=bed_temp, box_slot=box_slot)
     elif t == "vfa_speed":
         out = generate_vfa_speed_tower(output_gcode_path, nozzle_temp, bed_temp, box_slot=box_slot)
+    elif t == "retraction":
+        out = generate_retraction_tower(output_gcode_path, nozzle_temp, bed_temp, box_slot=box_slot)
+    elif t == "tolerance":
+        out = generate_tolerance_test(output_gcode_path, nozzle_temp, bed_temp, box_slot=box_slot)
     else:
-        raise ValueError("test_type must be one of: pressure_advance, first_layer, temp_tower, vfa_speed")
+        raise ValueError("test_type must be one of: pressure_advance, first_layer, temp_tower, vfa_speed, retraction, tolerance")
     return {"test_type": t, "output_gcode": str(out)}
 
 
@@ -327,6 +335,62 @@ def nonlinear_wave_interlock(
 def batch_slice_models(input_dir: str, output_dir: str, filament: str = "PLA", dry_run: bool = False) -> dict[str, Any]:
     """Batch-analyze and slice an entire folder of .stl / .3mf models using BoSs Studio CLI."""
     return batch_slice_folder(input_dir, output_dir, filament=filament, dry_run=dry_run)
+
+
+@mcp.tool()
+def tailscale_find_printers(moonraker_port: int = 7125) -> dict[str, Any]:
+    """Auto-discover your QIDI Q2 Combo and other Klipper printers across your Tailscale Tailnet."""
+    return discover_tailscale_printers(moonraker_port=moonraker_port)
+
+
+@mcp.tool()
+async def remote_upload_and_print(
+    gcode_path: str,
+    printer_ip: str = "",
+    start_print: bool = True,
+    qidi_box_slot: int | None = None,
+) -> dict[str, Any]:
+    """Upload a sliced .gcode directly to your QIDI Q2 over Tailscale or LAN and optionally start printing."""
+    path = Path(gcode_path)
+    if not path.exists():
+        raise FileNotFoundError(f"G-code not found: {gcode_path}")
+
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        if qidi_box_slot is not None:
+            script = (
+                f"SAVE_VARIABLE VARIABLE=enable_box VALUE=1\n"
+                f"SAVE_VARIABLE VARIABLE=value_t0 VALUE=\"'slot{qidi_box_slot}'\""
+            )
+            r_box = await client.post(
+                _moonraker_url(printer_ip, "/printer/gcode/script"),
+                json={"script": script},
+            )
+            r_box.raise_for_status()
+
+        with path.open("rb") as fh:
+            files = {"file": (path.name, fh, "application/octet-stream")}
+            data = {"root": "gcodes", "print": "true" if start_print else "false"}
+            resp = await client.post(_moonraker_url(printer_ip, "/server/files/upload"), files=files, data=data)
+            resp.raise_for_status()
+            return {
+                "ok": True,
+                "uploaded_file": path.name,
+                "started_print": start_print,
+                "qidi_box_slot": qidi_box_slot,
+                "moonraker_response": resp.json(),
+            }
+
+
+@mcp.tool()
+def estimate_print_cost(
+    gcode_path: str,
+    filament_type: str = "PLA",
+    spool_price_usd_per_kg: float = 18.0,
+    kwh_price_usd: float = 0.12,
+    markup_multiplier: float = 1.0,
+) -> dict[str, Any]:
+    """Calculate exact filament grams, print duration, filament + QIDI Q2 electricity cost, and quote price."""
+    return estimate_gcode_cost(gcode_path, filament_type, spool_price_usd_per_kg, kwh_price_usd, markup_multiplier)
 
 
 if __name__ == "__main__":

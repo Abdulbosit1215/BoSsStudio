@@ -11,6 +11,7 @@
 #include "Widgets/LinkLabel.hpp"
 
 #include <wx/clipbrd.h>
+#include <wx/filefn.h>
 
 namespace Slic3r {
 namespace GUI {
@@ -277,9 +278,16 @@ AboutDialog::AboutDialog()
     main_sizer->Add(m_panel, 1, wxEXPAND | wxALL, 0);
     main_sizer->Add(ver_sizer, 0, wxEXPAND | wxALL, 0);
 
-    // logo
-    m_logo_bitmap = ScalableBitmap(this, "QIDIStudio_about", 250);
-    m_logo = new wxStaticBitmap(this, wxID_ANY, m_logo_bitmap.bmp(), wxDefaultPosition,wxDefaultSize, 0);
+    // BoSs Studio: Display exact user banner render (boss_splash.png) in About dialog
+    wxString about_banner = from_u8(resources_dir() + "/images/boss_splash.png");
+    wxImage about_img;
+    if (wxFileExists(about_banner) && about_img.LoadFile(about_banner, wxBITMAP_TYPE_PNG) && about_img.IsOk()) {
+        about_img.Rescale(FromDIP(560), FromDIP(237), wxIMAGE_QUALITY_HIGH);
+        m_logo = new wxStaticBitmap(this, wxID_ANY, wxBitmap(about_img), wxDefaultPosition, wxDefaultSize, 0);
+    } else {
+        m_logo_bitmap = ScalableBitmap(this, "QIDIStudio_about", 250);
+        m_logo = new wxStaticBitmap(this, wxID_ANY, m_logo_bitmap.bmp(), wxDefaultPosition, wxDefaultSize, 0);
+    }
     m_logo->SetSizer(vesizer);
 
     panel_versizer->Add(m_logo, 1, wxALL | wxEXPAND, 0);

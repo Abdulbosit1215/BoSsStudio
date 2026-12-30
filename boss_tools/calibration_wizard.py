@@ -234,9 +234,111 @@ def generate_vfa_speed_tower(
     return out
 
 
+def generate_retraction_tower(
+    output_path: str,
+    nozzle_temp: int = 215,
+    bed_temp: int = 60,
+    retract_start: float = 0.2,
+    retract_end: float = 1.6,
+    retract_step: float = 0.2,
+    box_slot: int | None = None,
+) -> Path:
+    """Generate a twin-pillar stringing & retraction sweep tower for QIDI Q2 direct-drive extruder."""
+    lines = _q2_header(f"Retraction Tower ({retract_start}..{retract_end}mm)", nozzle_temp, bed_temp, box_slot=box_slot)
+    layer_h = 0.20
+    z = 0.20
+    steps = max(1, int(round((retract_end - retract_start) / retract_step)) + 1)
+    # Base plate (3 layers)
+    for lyr in range(3):
+        lines.append(f"G0 Z{z:.2f} F600")
+        feed = 1500 if lyr == 0 else 4800
+        lines.append("G0 X105.00 Y128.00 F9000")
+        lines.append(f"G1 X165.00 Y128.00 E{_e_len(60, 0.45, layer_h):.4f} F{feed}")
+        lines.append(f"G1 X165.00 Y142.00 E{_e_len(14, 0.45, layer_h):.4f} F{feed}")
+        lines.append(f"G1 X105.00 Y142.00 E{_e_len(60, 0.45, layer_h):.4f} F{feed}")
+        lines.append(f"G1 X105.00 Y128.00 E{_e_len(14, 0.45, layer_h):.4f} F{feed}")
+        z += layer_h
+
+    lines.append("M106 S220")
+    for s_idx in range(steps):
+        ret = round(retract_start + s_idx * retract_step, 2)
+        lines.append(f"; Band {s_idx + 1}: Retraction = {ret:.2f} mm")
+        for _ in range(20):
+            lines.append(f"G0 Z{z:.2f} F600")
+            # Left pillar (110..118, 131..139)
+            lines.append("G0 X110.00 Y131.00 F12000")
+            lines.append(f"G1 E{ret:.3f} F2400")
+            lines.append(f"G1 X118.00 Y131.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 X118.00 Y139.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 X110.00 Y139.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 X110.00 Y131.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 E-{ret:.3f} F2400")
+            # Travel across 34mm gap to right pillar (152..160, 131..139)
+            lines.append("G0 X152.00 Y131.00 F15000")
+            lines.append(f"G1 E{ret:.3f} F2400")
+            lines.append(f"G1 X160.00 Y131.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 X160.00 Y139.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 X152.00 Y139.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 X152.00 Y131.00 E{_e_len(8, 0.45, layer_h):.4f} F4800")
+            lines.append(f"G1 E-{ret:.3f} F2400")
+            z += layer_h
+
+    lines.extend(_q2_footer())
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
+def generate_tolerance_test(
+    output_path: str,
+    nozzle_temp: int = 215,
+    bed_temp: int = 60,
+    box_slot: int | None = None,
+) -> Path:
+    """Generate a quick 20x20mm XY dimensional accuracy + 0.15/0.20/0.30mm clearance gauge test."""
+    lines = _q2_header("Dimensional & Clearance Tolerance Gauge", nozzle_temp, bed_temp, box_slot=box_slot)
+    layer_h = 0.20
+    z = 0.20
+    # 5mm tall 20x20 precision cube + concentric clearance rings (0.15, 0.20, 0.30mm gaps)
+    for lyr in range(25):
+        lines.append(f"G0 Z{z:.2f} F600")
+        feed = 1500 if lyr == 0 else 4800
+        if lyr == 1:
+            lines.append("M106 S200")
+        # 20x20 calibration square at X=100..120, Y=125..145
+        for wall in range(2):
+            o = wall * 0.44
+            ax, ay, bx, by = 100.0 + o, 125.0 + o, 120.0 - o, 145.0 - o
+            lines.append(f"G0 X{ax:.2f} Y{ay:.2f} F10000")
+            lines.append(f"G1 X{bx:.2f} Y{ay:.2f} E{_e_len(bx - ax, 0.44, layer_h):.4f} F{feed}")
+            lines.append(f"G1 X{bx:.2f} Y{by:.2f} E{_e_len(by - ay, 0.44, layer_h):.4f} F{feed}")
+            lines.append(f"G1 X{ax:.2f} Y{by:.2f} E{_e_len(bx - ax, 0.44, layer_h):.4f} F{feed}")
+            lines.append(f"G1 X{ax:.2f} Y{ay:.2f} E{_e_len(by - ay, 0.44, layer_h):.4f} F{feed}")
+        # Clearance peg & socket squares at 0.15, 0.20, 0.30mm gaps
+        for idx, gap in enumerate((0.15, 0.20, 0.30)):
+            cx = 138.0 + idx * 18.0
+            cy = 135.0
+            # Inner 6x6 peg
+            for half in (3.0, 3.0 + 0.44 + gap):
+                ax, ay, bx, by = cx - half, cy - half, cx + half, cy + half
+                lines.append(f"G0 X{ax:.2f} Y{ay:.2f} F10000")
+                lines.append(f"G1 X{bx:.2f} Y{ay:.2f} E{_e_len(bx - ax, 0.44, layer_h):.4f} F{feed}")
+                lines.append(f"G1 X{bx:.2f} Y{by:.2f} E{_e_len(by - ay, 0.44, layer_h):.4f} F{feed}")
+                lines.append(f"G1 X{ax:.2f} Y{by:.2f} E{_e_len(bx - ax, 0.44, layer_h):.4f} F{feed}")
+                lines.append(f"G1 X{ax:.2f} Y{ay:.2f} E{_e_len(by - ay, 0.44, layer_h):.4f} F{feed}")
+        z += layer_h
+
+    lines.extend(_q2_footer())
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="BoSs Studio QIDI Q2 Calibration Wizard")
-    parser.add_argument("test", choices=["pressure_advance", "first_layer", "temp_tower", "vfa_speed"])
+    parser.add_argument("test", choices=["pressure_advance", "first_layer", "temp_tower", "vfa_speed", "retraction", "tolerance"])
     parser.add_argument("-o", "--output", required=True, help="Output .gcode path")
     parser.add_argument("--nozzle", type=int, default=215)
     parser.add_argument("--bed", type=int, default=60)
@@ -250,6 +352,10 @@ def main() -> None:
         p = generate_first_layer_plate_test(args.output, args.plate, nozzle_temp=args.nozzle, bed_temp=args.bed, box_slot=args.slot)
     elif args.test == "temp_tower":
         p = generate_temp_tower(args.output, bed_temp=args.bed, box_slot=args.slot)
+    elif args.test == "retraction":
+        p = generate_retraction_tower(args.output, args.nozzle, args.bed, box_slot=args.slot)
+    elif args.test == "tolerance":
+        p = generate_tolerance_test(args.output, args.nozzle, args.bed, box_slot=args.slot)
     else:
         p = generate_vfa_speed_tower(args.output, args.nozzle, args.bed, box_slot=args.slot)
     print(f"Generated calibration G-code: {p}")

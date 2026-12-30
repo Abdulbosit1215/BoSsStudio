@@ -5,58 +5,60 @@ static bool gDarkMode = false;
 
 static bool operator<(wxColour const &l, wxColour const &r) { return l.GetRGBA() < r.GetRGBA(); }
 
-// BoSs Studio: Deeper Obsidian Carbon Dark Palette (Light -> Dark color mapping)
+// BoSs Studio: Smoked Obsidian & Brushed Titanium Dark Palette
+// Note: Primary buttons draw WhiteFixed (#FFFFFF) text over BrandBlue/BrandGreen,
+// so BrandBlue/BrandGreen use machined dark-titanium steel (#3A4354) for >= 7.5:1 WCAG AAA legibility.
 static std::map<wxColour, wxColour> gDarkColors{
-    {ThemeColor::BrandGreen,  "#00C896"},/*BoSs accent green*/
-    {ThemeColor::BrandGreenPressed, "#00A37A"},
-    {ThemeColor::BrandGreenHovered, "#1FE0B0"},
-    // BoSs electric blue/cyan accent
-    {ThemeColor::BrandBlue,  "#2F80FF"},/*blue*/
-    {ThemeColor::BrandBlueHovered, "#5CA1FF"},
-    {ThemeColor::BrandBluePressed, "#1A60D6"},
+    {ThemeColor::BrandGreen,  "#3A4354"},/*machined titanium steel (high contrast with WhiteFixed text)*/
+    {ThemeColor::BrandGreenPressed, "#2B3240"},
+    {ThemeColor::BrandGreenHovered, "#4B566B"},
+    // Neutral smoked-titanium primary action (no QIDI stock blue, no purple)
+    {ThemeColor::BrandBlue,  "#384152"},/*brushed gunmetal titanium*/
+    {ThemeColor::BrandBlueHovered, "#495469"},
+    {ThemeColor::BrandBluePressed, "#2A313E"},
 
-    {ThemeColor::Warning,     "#F59E0B"},
-    {ThemeColor::Danger,      "#EF4444"},/*red*/
-    {ThemeColor::Link,        "#38BDF8"},/*cyan link*/
-    {ThemeColor::TextPrimary, "#F3F5F9"},/*crisp white*/
-    {"#2C2C2E", "#CBD2E0"},
-    {"#E5E7EB", "#262B38"},/*border*/
-    {ThemeColor::TextMuted,   "#8B94A8"},/*muted slate*/
-    {ThemeColor::TextMutedBright, "#B4BCD0"},
-    {"#ACACAC", "#42495C"},
-    {ThemeColor::Grey300,     "#2A2F3E"},/*elevated surface*/
-    {ThemeColor::Grey350,     "#222735"},
-    {ThemeColor::TextSecondary, "#E2E8F0"},
-    {ThemeColor::TextDisabled,  "#525A6E"},
-    {ThemeColor::White,       "#151821"},/*panel surface*/
-    {ThemeColor::Grey200,     "#1C202B"},/*card surface*/
-    {ThemeColor::Grey250,     "#1A1E28"},
-    {"#3B4446", "#161A24"},
-    {ThemeColor::Grey400,     "#363D50"},
-    {"#DBFDD5", "#1F2633"},
+    {ThemeColor::Warning,     "#FBBF24"},/*functional hardware amber*/
+    {ThemeColor::Danger,      "#E55353"},/*functional hardware red*/
+    {ThemeColor::Link,        "#E7F1FE"},/*crisp titanium white link*/
+    {ThemeColor::TextPrimary, "#F1F4F9"},/*crisp white*/
+    {"#2C2C2E", "#CBD1DC"},
+    {"#E5E7EB", "#2A2F3A"},/*1px hairline border*/
+    {ThemeColor::TextMuted,   "#949CAD"},/*muted titanium*/
+    {ThemeColor::TextMutedBright, "#C0C6D4"},
+    {"#ACACAC", "#464C5A"},
+    {ThemeColor::Grey300,     "#222732"},/*elevated glass-tone surface*/
+    {ThemeColor::Grey350,     "#1C2029"},
+    {ThemeColor::TextSecondary, "#E2E6EE"},
+    {ThemeColor::TextDisabled,  "#555C69"},
+    {ThemeColor::White,       "#12151B"},/*primary panel surface*/
+    {ThemeColor::Grey200,     "#171B23"},/*card / section surface*/
+    {ThemeColor::Grey250,     "#151820"},
+    {"#3B4446", "#101319"},/*topbar / deep chrome*/
+    {ThemeColor::Grey400,     "#313745"},
+    {ThemeColor::LightBlue,  "#1E232E"},/*subtle titanium selection tint*/
+    {"#DBFDD5", "#1C222B"},
     {"#000000", "#FFFFFE"},
-    {"#F4F4F4", "#1B1F2A"},
-    {"#F7F7F7", "#171B24"},
-    {"#DBDBDB", "#2D3344"},
-    {ThemeColor::LightBlue,  "#142333"},
-    {"#323A3C", "#E4E8F0"},
-    {"#6B6B6A", "#A8B0C2"},
-    {"#303A3C", "#E2E6EE"},
-    {"#FEFFFF", "#0F1116"},/*deep carbon window bg*/
-    {ThemeColor::Grey450,     "#181B23"},
-    {"#363636", "#B0B8C8"},
-    {"#F0F0F1", "#252A36"},
-    {ThemeColor::Grey500,     "#383F52"},
-    {"#D7E8DE", "#122624"},
-    {"#2B3436", "#7E879B"},
-    {"#ABABAB", "#A0A8B8"},
-    {"#D9D9D9", "#191D27"},
-    {"#EBF9F0", "#132E29"},
-    {"#DBFDE7", "#102823"},
-    {"#ADADAD", "#C8D0DE"},
+    {"#F4F4F4", "#181C24"},
+    {"#F7F7F7", "#14171E"},
+    {"#DBDBDB", "#2C323E"},
+    {"#323A3C", "#E7EBF2"},
+    {"#6B6B6A", "#9FA7B6"},
+    {"#303A3C", "#E3E7EF"},
+    {"#FEFFFF", "#08090C"},/*deep obsidian viewport ground*/
+    {ThemeColor::Grey450,     "#13161D"},
+    {"#363636", "#B6BDCB"},
+    {"#F0F0F1", "#202530"},
+    {ThemeColor::Grey500,     "#3A404F"},
+    {"#D7E8DE", "#1B2029"},
+    {"#2B3436", "#838B9A"},
+    {"#ABABAB", "#A6AEBC"},
+    {"#D9D9D9", "#161A22"},
+    {"#EBF9F0", "#1E232D"},
+    {"#DBFDE7", "#1A1F28"},
+    {"#ADADAD", "#CDD3DF"},
     //y
-    {"#e0ffff", "#0088CC"},
-    {"#afeeff", "#2F80FF"},
+    {"#e0ffff", "#9EA7B8"},
+    {"#afeeff", "#D4DAE6"},
 };
 
 std::map<wxColour, wxColour> const & StateColor::GetDarkMap() 
