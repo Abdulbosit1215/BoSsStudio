@@ -6,6 +6,14 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: boss-windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SCCACHE_DIR: ${{ github.workspace }}\.sccache
+  SCCACHE_CACHE_SIZE: "4G"
+
 jobs:
   build-windows:
     runs-on: windows-2022
@@ -14,21 +22,24 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v4
 
-    - name: Setup MSBuild
-      uses: microsoft/setup-msbuild@v2
+    - name: Setup MSVC x64
+      uses: ilammy/msvc-dev-cmd@v1
       with:
-        vs-version: '[17.0,18.0)'
+        arch: x64
 
-    - name: Setup PkgConfig
-      run: choco install pkgconfiglite -y
+    - name: Setup PkgConfig & Ninja
+      shell: cmd
+      run: |
+        where ninja >nul 2>&1 || choco install ninja -y --no-progress
+        where pkg-config >nul 2>&1 || choco install pkgconfiglite -y --no-progress
 
     - name: Setup CMake
       uses: ssrobins/install-cmake@v1
       with:
         version: 3.31.6
 
-    - name: Install Perl via Chocolatey
-      run: choco install strawberryperl -y
+    - name: Setup sccache
+      uses: mozilla-actions/sccache-action@v0.0.9
 
     - name: Restore Windows Dependencies Cache
       id: cache-deps
@@ -38,6 +49,10 @@ jobs:
         key: win2022-deps-${{ hashFiles('deps/**/CMakeLists.txt', 'deps/**/*.cmake') }}
         restore-keys: |
           win2022-deps-
+
+    - name: Install Perl (only on deps cache miss)
+      if: steps.cache-deps.outputs.cache-hit != 'true'
+      run: choco install strawberryperl -y --no-progress
 
     - name: Build Dependencies on Windows
       if: steps.cache-deps.outputs.cache-hit != 'true'
@@ -58,14 +73,48 @@ jobs:
         path: deps/build/QIDIStudio_dep
         key: ${{ steps.cache-deps.outputs.cache-primary-key }}
 
-    - name: Build BoSs Studio on Windows
+    - name: Restore sccache Compiler Object Cache
+      uses: actions/cache/restore@v4
+      with:
+        path: .sccache
+        key: win2022-sccache-v1-${{ github.sha }}-${{ github.run_id }}
+        restore-keys: |
+          win2022-sccache-v1-
+
+    - name: Build BoSs Studio (MSVC + Ninja + sccache)
       shell: cmd
       run: |
+        if not exist "%SCCACHE_DIR%" mkdir "%SCCACHE_DIR%"
+        sccache --zero-stats || exit /b 1
         if not exist install_dir mkdir install_dir
         if not exist build mkdir build
         cd build
-        cmake .. -G "Visual Studio 17 2022" -DQDT_RELEASE_TO_PUBLIC=0 -DSLIC3R_MSVC_PDB=0 -DCMAKE_PREFIX_PATH="${{ github.workspace }}\deps\build\QIDIStudio_dep\usr\local" -DCMAKE_INSTALL_PREFIX="../install_dir" -DCMAKE_BUILD_TYPE=Release -DWIN10SDK_PATH="C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0"
-        cmake --build . --target install --config Release --parallel 4 -- /m:4
+        cmake .. -G "Ninja" ^
+          -DCMAKE_BUILD_TYPE=Release ^
+          -DQDT_RELEASE_TO_PUBLIC=0 ^
+          -DSLIC3R_PCH=0 ^
+          -DSLIC3R_MSVC_COMPILE_PARALLEL=0 ^
+          -DSLIC3R_MSVC_PDB=0 ^
+          -DCMAKE_C_COMPILER_LAUNCHER=sccache ^
+          -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ^
+          -DCMAKE_PREFIX_PATH="${{ github.workspace }}\deps\build\QIDIStudio_dep\usr\local" ^
+          -DCMAKE_INSTALL_PREFIX="../install_dir" ^
+          -DWIN10SDK_PATH="C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0" || exit /b 1
+        cmake --build . --target install -j 4 || exit /b 1
+
+    - name: Show sccache Stats & Flush Server
+      if: always()
+      shell: cmd
+      run: |
+        sccache --show-stats || ver >nul
+        sccache --stop-server || ver >nul
+
+    - name: Save sccache Compiler Object Cache
+      if: always()
+      uses: actions/cache/save@v4
+      with:
+        path: .sccache
+        key: win2022-sccache-v1-${{ github.sha }}-${{ github.run_id }}
 
     - name: Upload BoSs Studio Windows Artifact
       uses: actions/upload-artifact@v4
