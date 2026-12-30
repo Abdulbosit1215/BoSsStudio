@@ -15,7 +15,7 @@ if ( ((MSVC) OR (WIN32)) AND (${CMAKE_VERSION} VERSION_GREATER_EQUAL "5.0") )
     message(FATAL_ERROR "Only cmake versions between 3.13.x and 4.2.x is supported on windows. Detected version: ${CMAKE_VERSION}")
 endif()
 
-project(QIDIStudio)
+project(BoSsStudio)
 
 include("version.inc")
 include(GNUInstallDirs)
@@ -935,7 +935,7 @@ if(SLIC3R_BUILD_TESTS)
 endif()
 
 if (NOT WIN32 AND NOT APPLE)
-    set(SLIC3R_APP_CMD "qidi-studio")
+    set(SLIC3R_APP_CMD "boss-studio")
     configure_file(${LIBDIR}/platform/unix/build_appimage.sh.in ${CMAKE_CURRENT_BINARY_DIR}/build_appimage.sh @ONLY)
 endif()
 

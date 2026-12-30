@@ -200,12 +200,8 @@ std::string NetworkAgent::get_libpath_in_current_directory(std::string library_n
         return lib_path;
     }
     std::string file_name_string = boost::nowide::narrow(file_name);
-
-    std::size_t found = file_name_string.find("qidi-studio.exe");
-    if (found == (file_name_string.size() - 16)) {
-        lib_path = library_name + ".dll";
-        lib_path = file_name_string.replace(found, 16, lib_path);
-    }
+    boost::filesystem::path exe_dir = boost::filesystem::path(file_name_string).parent_path();
+    lib_path = (exe_dir / (library_name + ".dll")).string();
 #else
 #endif
     return lib_path;

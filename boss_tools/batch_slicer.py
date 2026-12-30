@@ -16,10 +16,12 @@ from typing import Any
 from mesh_tools import analyze_stl
 
 CANDIDATE_BINS = [
+    str(Path.home() / "AppData" / "Local" / "BoSsStudio" / "BoSsStudio-console.exe"),
+    str(Path.home() / "AppData" / "Local" / "BoSsStudio" / "BoSsStudio.exe"),
     str(Path.home() / "AppData" / "Local" / "BoSsStudio" / "qidi-studio-console.exe"),
     str(Path.home() / "AppData" / "Local" / "BoSsStudio" / "qidi-studio.exe"),
-    r"C:\Users\Abdulbosit\Documents\BoSsStudio\release_windows\qidi-studio-console.exe",
-    r"C:\Users\Abdulbosit\Documents\BoSsStudio\install_dir\qidi-studio.exe",
+    r"C:\Users\Abdulbosit\Documents\BoSsStudio\release_windows\BoSsStudio-console.exe",
+    r"C:\Users\Abdulbosit\Documents\BoSsStudio\install_dir\BoSsStudio.exe",
     r"C:\Program Files\QIDIStudio\qidi-studio.exe",
 ]
 
@@ -30,7 +32,7 @@ def find_slicer_cli(explicit_bin: str = "") -> str | None:
     for candidate in CANDIDATE_BINS:
         if Path(candidate).exists():
             return candidate
-    for name in ("boss-studio", "qidi-studio", "qidi-studio-console"):
+    for name in ("BoSsStudio-console", "BoSsStudio", "boss-studio", "qidi-studio", "qidi-studio-console"):
         found = shutil.which(name)
         if found:
             return found

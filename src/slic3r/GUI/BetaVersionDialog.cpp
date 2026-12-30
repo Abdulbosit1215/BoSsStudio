@@ -153,13 +153,13 @@ void BetaVersionDialog::updateContent(const wxString &available_version,
                                       const wxString &current_version)
 {
     m_heading_label->SetLabel(
-        wxString::Format(_L("New QIDI Studio Beta Available") + wxString(": %s"), available_version));
+        wxString::Format(_L("New BoSs Studio Beta Available") + wxString(": %s"), available_version));
 
     m_version_label->SetLabel(
         wxString::Format(_L("Current Version") + wxString(": %s"), current_version));
 
     m_overview_label->SetLabel(
-        _L("QIDI Studio Beta gives you early access to upcoming features, improvements, optimizations, and bug fixes before they are released in the stable version of QIDI Studio. "
+        _L("BoSs Studio Beta gives you early access to upcoming features, improvements, optimizations, and bug fixes before they are released in the stable version of BoSs Studio. "
            "It is intended for advanced users who would like to explore new functionality early and help improve the software experience."));
 
     m_detail_sizer->Clear(true);
@@ -171,8 +171,8 @@ void BetaVersionDialog::updateContent(const wxString &available_version,
     createDetailItem(m_detail_sizer, m_detail_panel, 1,
         _L("Separate configuration folder."),
         _L("As a beta release, some features may still be under development, and you may occasionally encounter bugs, unexpected behavior, or incomplete functionality. "
-            "To prevent conflicts with the stable release, QIDI Studio Beta uses a separate configuration folder "
-            "(Help -> Show Configuration Folder) and operates independently from the standard version of QIDI Studio."),
+            "To prevent conflicts with the stable release, BoSs Studio Beta uses a separate configuration folder "
+            "(Help -> Show Configuration Folder) and operates independently from the standard version of BoSs Studio."),
         _L("(Help -> Show Configuration Folder)"));
 
     m_detail_sizer->Add(0, 0, 0, wxTOP, FromDIP(DETAIL_ITEM_GAP));

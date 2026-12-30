@@ -3568,7 +3568,7 @@ bool GUI_App::on_init_inner()
             RichMessageDialog
                 dlg(nullptr,
                     wxString::Format(_L("%s\nDo you want to continue?"), msg),
-                    "QIDIStudio", wxICON_QUESTION | wxYES_NO);
+                    "BoSs Studio", wxICON_QUESTION | wxYES_NO);
             dlg.ShowCheckBox(_L("Remember my choice"));
             if (dlg.ShowModal() != wxID_YES) return false;
 
@@ -3740,7 +3740,7 @@ bool GUI_App::on_init_inner()
                /* wxString tips = wxString::Format(_L("Click to download new version in default browser: %s"), version_info.version_str);
                 DownloadDialog dialog(this->mainframe,
                     tips,
-                    _L("New version of QIDI Studio"),
+                    _L("New version of BoSs Studio"),
                     false,
                     wxCENTER | wxICON_INFORMATION);
 
@@ -3787,7 +3787,7 @@ bool GUI_App::on_init_inner()
                 wxString tips = wxString::Format(_L("Click to download new version in default browser: %s"), version_str);
                 DownloadDialog dialog(this->mainframe,
                     tips,
-                    _L("The QIDI Studio needs an upgrade"),
+                    _L("BoSs Studio needs an upgrade"),
                     false,
                     wxCENTER | wxICON_INFORMATION);
                 dialog.SetExtendedMessage(description_text);
@@ -6459,7 +6459,7 @@ void GUI_App::on_http_error(wxCommandEvent &evt)
     // Version limit
     if (code == HttpErrorVersionLimited) {
         if (!m_show_error_msgdlg) {
-            MessageDialog msg_dlg(nullptr, _L("The QIDI Studio version is too old to enable cloud service. Please download the latest version from QIDI Tech website."), "", wxAPPLY | wxOK);
+            MessageDialog msg_dlg(nullptr, _L("The BoSs Studio version is too old to enable cloud service."), "", wxAPPLY | wxOK);
             m_show_error_msgdlg = true;
             auto modal_result = msg_dlg.ShowModal();
             m_show_error_msgdlg = false;
@@ -6468,7 +6468,7 @@ void GUI_App::on_http_error(wxCommandEvent &evt)
     }
     else if (status == 400 && code == HttpErrorCertRevoked) {
         if (!m_show_error_msgdlg) {
-            MessageDialog msg_dlg(nullptr, _L("Your software certificate has been revoked, please update QIDI Studio software."), "", wxAPPLY | wxOK);
+            MessageDialog msg_dlg(nullptr, _L("Your software certificate has been revoked, please update BoSs Studio software."), "", wxAPPLY | wxOK);
             m_show_error_msgdlg = true;
             auto modal_result = msg_dlg.ShowModal();
             m_show_error_msgdlg = false;
@@ -7000,8 +7000,8 @@ void GUI_App::check_beta_version(bool show_tips_when_no_beta)
     platform = "linux";
 #endif
 
-    std::string repoOwner = "qiditech"; // The owner of repository
-    std::string repoName = "QIDIStudio";   // The name of repository
+    std::string repoOwner = "Abdulbosit1215"; // The owner of repository
+    std::string repoName = "BoSsStudio";   // The name of repository
     //"https://api.github.com/repos/bqiditech/BQIDIStudio/releases"
     std::string url = "https://api.github.com/repos/" + repoOwner + "/" + repoName + "/releases";
 
@@ -7168,7 +7168,7 @@ bool GUI_App::process_network_msg(std::string dev_id, std::string msg)
         else if (msg == "update_studio") {
             BOOST_LOG_TRIVIAL(info) << "update_studio";
             if (!m_show_error_msgdlg) {
-                MessageDialog msg_dlg(nullptr, _L("Please try updating QIDI Studio and then try again."), "", wxAPPLY | wxOK);
+                MessageDialog msg_dlg(nullptr, _L("Please try updating BoSs Studio and then try again."), "", wxAPPLY | wxOK);
                 m_show_error_msgdlg = true;
                 auto modal_result = msg_dlg.ShowModal();
                 m_show_error_msgdlg = false;
@@ -7179,7 +7179,7 @@ bool GUI_App::process_network_msg(std::string dev_id, std::string msg)
         else if (msg == "update_fixed_studio") {
             BOOST_LOG_TRIVIAL(info) << "update_fixed_studio";
             if (!m_show_error_msgdlg) {
-                MessageDialog msg_dlg(nullptr, _L("Please try updating QIDI Studio and then try again."), "", wxAPPLY | wxOK);
+                MessageDialog msg_dlg(nullptr, _L("Please try updating BoSs Studio and then try again."), "", wxAPPLY | wxOK);
                 m_show_error_msgdlg = true;
                 auto modal_result = msg_dlg.ShowModal();
                 m_show_error_msgdlg = false;
@@ -7190,7 +7190,7 @@ bool GUI_App::process_network_msg(std::string dev_id, std::string msg)
         else if (msg == "cert_expired") {
             BOOST_LOG_TRIVIAL(info) << "cert_expired";
             if (!m_show_error_msgdlg) {
-                MessageDialog msg_dlg(nullptr, _L("The certificate has expired. Please check the time settings or update QIDI Studio and try again."), "", wxAPPLY | wxOK);
+                MessageDialog msg_dlg(nullptr, _L("The certificate has expired. Please check the time settings or update BoSs Studio and try again."), "", wxAPPLY | wxOK);
                 m_show_error_msgdlg = true;
                 auto modal_result = msg_dlg.ShowModal();
                 m_show_error_msgdlg = false;

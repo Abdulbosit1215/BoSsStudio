@@ -1103,7 +1103,7 @@ static void notify_webview_backend_unavailable()
         const wxString message = _L("Failed to start the embedded browser. Pages such as the home page, the device "
                                     "page and the login window will stay blank.\n\n"
                                     "Please install or repair the Microsoft Edge WebView2 Runtime, then restart "
-                                    "QIDI Studio.");
+                                    "BoSs Studio.");
 #else
         const wxString message = _L("Failed to start the embedded browser. Pages such as the home page, the device "
                                     "page and the login window will stay blank.");

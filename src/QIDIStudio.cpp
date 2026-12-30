@@ -9490,7 +9490,7 @@ void CLI::print_help(bool include_print_options, PrinterTechnology printer_techn
     boost::nowide::cout
         << SLIC3R_APP_KEY <<"-"<< SLIC3R_VERSION << ":"
         << std::endl
-        << "Usage: qidi-studio [ OPTIONS ] [ file.3mf/file.stl ... ]" << std::endl
+        << "Usage: BoSsStudio [ OPTIONS ] [ file.3mf/file.stl ... ]" << std::endl
         << std::endl
         << "OPTIONS:" << std::endl;
     cli_misc_config_def.print_cli_help(boost::nowide::cout, false);
@@ -9725,9 +9725,9 @@ LONG WINAPI VectoredExceptionHandler(PEXCEPTION_POINTERS pExceptionInfo)
 }*/
 
 // QDS: out-of-memory new-handler, installed on every platform
-#define QDT_OOM_TITLE "QIDI Studio - Out of Memory"
+#define QDT_OOM_TITLE "BoSs Studio - Out of Memory"
 #define QDT_OOM_BODY \
-    "QIDI Studio has run out of memory and must close.\n\n" \
+    "BoSs Studio has run out of memory and must close.\n\n" \
     "Your project may be too large for the available memory. " \
     "Try closing other applications, reducing the model complexity " \
     "or plate count, and restart."

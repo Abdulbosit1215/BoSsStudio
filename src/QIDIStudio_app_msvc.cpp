@@ -42,10 +42,10 @@ public:
         wc.lpfnWndProc = OpenGLVersionCheck::supports_opengl2_wndproc;
         wc.hInstance = (HINSTANCE)GetModuleHandle(nullptr);
         wc.hbrBackground = (HBRUSH)(COLOR_BACKGROUND);
-        wc.lpszClassName = L"QIDIStudio_opengl_version_check";
+        wc.lpszClassName = L"BoSsStudio_opengl_version_check";
         wc.style = CS_OWNDC;
         if (RegisterClass(&wc)) {
-            HWND hwnd = CreateWindowW(wc.lpszClassName, L"QIDIStudio_opengl_version_check", WS_OVERLAPPEDWINDOW, 0, 0, 640, 480, 0, 0, wc.hInstance, (LPVOID)this);
+            HWND hwnd = CreateWindowW(wc.lpszClassName, L"BoSsStudio_opengl_version_check", WS_OVERLAPPEDWINDOW, 0, 0, 640, 480, 0, 0, wc.hInstance, (LPVOID)this);
             if (hwnd) {
                 message_pump_exit = false;
                 while (GetMessage(&msg, NULL, 0, 0) > 0 && !message_pump_exit)
@@ -205,6 +205,13 @@ extern "C" {
     int wmain(int argc, wchar_t** argv)
     {
 #endif
+        // Set an explicit AppUserModelID so Windows taskbar never groups BoSs Studio with QIDI Studio.
+        if (HMODULE hShell32 = ::LoadLibraryW(L"shell32.dll")) {
+            typedef HRESULT(WINAPI* Func_SetAppId)(PCWSTR);
+            if (auto set_app_id = reinterpret_cast<Func_SetAppId>(::GetProcAddress(hShell32, "SetCurrentProcessExplicitAppUserModelID")))
+                set_app_id(L"BoSsStudio.Desktop.App");
+            ::FreeLibrary(hShell32);
+        }
         // Allow the asserts to open message box, such message box allows to ignore the assert and continue with the application.
         // Without this call, the seemingly same message box is being opened by the abort() function, but that is too late and
         // the application will be killed even if "Ignore" button is pressed.
@@ -251,8 +258,8 @@ extern "C" {
         if (load_mesa) {
             bool res = opengl_version_check.unload_opengl_dll();
             if (!res) {
-                MessageBox(nullptr, L"Error:QIDIStudio was unable to automatically switch to MESA OpenGL library.",
-                    L"QIDIStudio Error", MB_OK);
+                MessageBox(nullptr, L"Error: BoSs Studio was unable to automatically switch to MESA OpenGL library.",
+                    L"BoSs Studio Error", MB_OK);
                 return -1;
             }
             else {
@@ -270,11 +277,11 @@ extern "C" {
 #endif /* SLIC3R_GUI */
         wchar_t path_to_slic3r[MAX_PATH + 1] = { 0 };
         wcscpy(path_to_slic3r, path_to_exe);
-        wcscat(path_to_slic3r, L"QIDIStudio.dll");
+        wcscat(path_to_slic3r, L"BoSsStudio.dll");
         //	printf("Loading Slic3r library: %S\n", path_to_slic3r);
         HINSTANCE hInstance_Slic3r = LoadLibraryExW(path_to_slic3r, nullptr, 0);
         if (hInstance_Slic3r == nullptr) {
-            printf("QIDIStudio.dll was not loaded, error=%d\n", GetLastError());
+            printf("BoSsStudio.dll was not loaded, error=%d\n", GetLastError());
             return -1;
         }
         // resolve function address here
@@ -287,7 +294,7 @@ extern "C" {
 #endif
         );
         if (qidistu_main == nullptr) {
-            printf("could not locate the function qidistu_main in QIDIStudio.dll\n");
+            printf("could not locate the function qidistu_main in BoSsStudio.dll\n");
             return -1;
         }
         // argc minus the trailing nullptr of the argv
