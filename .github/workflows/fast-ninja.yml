@@ -8,7 +8,8 @@ jobs:
     runs-on: windows-2022
 
     env:
-      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_DIR: D:\sccache_dir
+      SCCACHE_CACHE_SIZE: "4G"
       SCCACHE_LOG: "warn"
 
     steps:
@@ -40,6 +41,14 @@ jobs:
         restore-keys: |
           win2022-deps-
 
+    - name: Restore sccache Disk Cache
+      uses: actions/cache/restore@v4
+      with:
+        path: D:\sccache_dir
+        key: win2022-sccache-${{ github.sha }}
+        restore-keys: |
+          win2022-sccache-
+
     - name: Verify Cached Dependencies Exist
       shell: cmd
       run: |
@@ -63,9 +72,16 @@ jobs:
           -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ^
           -DCMAKE_PREFIX_PATH="${{ github.workspace }}\deps\build\QIDIStudio_dep\usr\local" ^
           -DCMAKE_INSTALL_PREFIX="../install_dir" ^
-          -DWIN10SDK_PATH="C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0"
-        cmake --build . --target install
+          -DWIN10SDK_PATH="C:\Program Files (x86)\Windows Kits\10\Include\10.0.26100.0" || exit /b 1
+        cmake --build . --target install || exit /b 1
         sccache --show-stats
+
+    - name: Save sccache Disk Cache
+      if: always()
+      uses: actions/cache/save@v4
+      with:
+        path: D:\sccache_dir
+        key: win2022-sccache-${{ github.sha }}
 
     - name: Upload BoSs Studio Windows Artifact (Fast)
       uses: actions/upload-artifact@v4
