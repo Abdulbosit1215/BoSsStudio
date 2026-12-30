@@ -71,7 +71,9 @@ void QDTTopbarArt::DrawLabel(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& it
 
 void QDTTopbarArt::DrawBackground(wxDC& dc, wxWindow* wnd, const wxRect& rect)
 {
-    dc.SetBrush(wxBrush(wxColour(38, 46, 48)));
+    const wxColour bg = Slic3r::GUI::wxGetApp().dark_mode() ? wxColour("#151619") : wxColour(38, 46, 48);
+    dc.SetBrush(wxBrush(bg));
+    dc.SetPen(*wxTRANSPARENT_PEN);
     wxRect clipRect = rect;
     clipRect.y -= 8;
     clipRect.height += 8;
@@ -131,21 +133,22 @@ void QDTTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
 
     if (!(item.GetState() & wxAUI_BUTTON_STATE_DISABLED))
     {
+        const bool is_dark = Slic3r::GUI::wxGetApp().dark_mode();
         if (item.GetState() & wxAUI_BUTTON_STATE_PRESSED)
         {
-            dc.SetPen(wxPen(m_highlightColour));
-            dc.SetBrush(wxBrush(m_highlightColour.ChangeLightness(20)));
+            dc.SetPen(wxPen(is_dark ? wxColour("#36393F") : m_highlightColour));
+            dc.SetBrush(wxBrush(is_dark ? wxColour("#3D424A") : m_highlightColour.ChangeLightness(20)));
             dc.DrawRectangle(rect);
         }
         else if ((item.GetState() & wxAUI_BUTTON_STATE_HOVER) || item.IsSticky())
         {
-            dc.SetPen(wxPen(m_highlightColour));
-            dc.SetBrush(wxBrush(m_highlightColour.ChangeLightness(40)));
+            dc.SetPen(wxPen(is_dark ? wxColour("#36393F") : m_highlightColour));
+            dc.SetBrush(wxBrush(is_dark ? wxColour("#292C31") : m_highlightColour.ChangeLightness(40)));
 
             // draw an even lighter background for checked item hovers (since
             // the hover background is the same color as the check background)
             if (item.GetState() & wxAUI_BUTTON_STATE_CHECKED)
-                dc.SetBrush(wxBrush(m_highlightColour.ChangeLightness(50)));
+                dc.SetBrush(wxBrush(is_dark ? wxColour("#3D424A") : m_highlightColour.ChangeLightness(50)));
 
             dc.DrawRectangle(rect);
         }
@@ -153,8 +156,8 @@ void QDTTopbarArt::DrawButton(wxDC& dc, wxWindow* wnd, const wxAuiToolBarItem& i
         {
             // it's important to put this code in an else statement after the
             // hover, otherwise hovers won't draw properly for checked items
-            dc.SetPen(wxPen(m_highlightColour));
-            dc.SetBrush(wxBrush(m_highlightColour.ChangeLightness(40)));
+            dc.SetPen(wxPen(is_dark ? wxColour("#36393F") : m_highlightColour));
+            dc.SetBrush(wxBrush(is_dark ? wxColour("#3D424A") : m_highlightColour.ChangeLightness(40)));
             dc.DrawRectangle(rect);
         }
     }

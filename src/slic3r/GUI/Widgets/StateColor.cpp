@@ -5,60 +5,58 @@ static bool gDarkMode = false;
 
 static bool operator<(wxColour const &l, wxColour const &r) { return l.GetRGBA() < r.GetRGBA(); }
 
-// BoSs Studio: Smoked Obsidian & Brushed Titanium Dark Palette
-// Note: Primary buttons draw WhiteFixed (#FFFFFF) text over BrandBlue/BrandGreen,
-// so BrandBlue/BrandGreen use machined dark-titanium steel (#3A4354) for >= 7.5:1 WCAG AAA legibility.
+// BoSs Studio Graphite: Flat neutral graphite dark palette with silver primary actions.
+// Light mode tokens remain untouched; dark text (#151619) on silver buttons is enforced in Button/SideButton.
 static std::map<wxColour, wxColour> gDarkColors{
-    {ThemeColor::BrandGreen,  "#3A4354"},/*machined titanium steel (high contrast with WhiteFixed text)*/
-    {ThemeColor::BrandGreenPressed, "#2B3240"},
-    {ThemeColor::BrandGreenHovered, "#4B566B"},
-    // Neutral smoked-titanium primary action (no QIDI stock blue, no purple)
-    {ThemeColor::BrandBlue,  "#384152"},/*brushed gunmetal titanium*/
-    {ThemeColor::BrandBlueHovered, "#495469"},
-    {ThemeColor::BrandBluePressed, "#2A313E"},
+    {ThemeColor::BrandGreen,        "#D1D5DB"},/*primary action background (silver)*/
+    {ThemeColor::BrandGreenPressed, "#B8BEC7"},/*primary action pressed*/
+    {ThemeColor::BrandGreenHovered, "#F1F3F5"},/*primary action hover*/
+    {ThemeColor::BrandBlue,         "#D1D5DB"},/*primary action background, including Slice plate*/
+    {ThemeColor::BrandBlueHovered,  "#F1F3F5"},/*primary action hover*/
+    {ThemeColor::BrandBluePressed,  "#B8BEC7"},/*primary action pressed*/
 
-    {ThemeColor::Warning,     "#FBBF24"},/*functional hardware amber*/
-    {ThemeColor::Danger,      "#E55353"},/*functional hardware red*/
-    {ThemeColor::Link,        "#E7F1FE"},/*crisp titanium white link*/
-    {ThemeColor::TextPrimary, "#F1F4F9"},/*crisp white*/
-    {"#2C2C2E", "#CBD1DC"},
-    {"#E5E7EB", "#2A2F3A"},/*1px hairline border*/
-    {ThemeColor::TextMuted,   "#949CAD"},/*muted titanium*/
-    {ThemeColor::TextMutedBright, "#C0C6D4"},
-    {"#ACACAC", "#464C5A"},
-    {ThemeColor::Grey300,     "#222732"},/*elevated glass-tone surface*/
-    {ThemeColor::Grey350,     "#1C2029"},
-    {ThemeColor::TextSecondary, "#E2E6EE"},
-    {ThemeColor::TextDisabled,  "#555C69"},
-    {ThemeColor::White,       "#12151B"},/*primary panel surface*/
-    {ThemeColor::Grey200,     "#171B23"},/*card / section surface*/
-    {ThemeColor::Grey250,     "#151820"},
-    {"#3B4446", "#101319"},/*topbar / deep chrome*/
-    {ThemeColor::Grey400,     "#313745"},
-    {ThemeColor::LightBlue,  "#1E232E"},/*subtle titanium selection tint*/
-    {"#DBFDD5", "#1C222B"},
-    {"#000000", "#FFFFFE"},
-    {"#F4F4F4", "#181C24"},
-    {"#F7F7F7", "#14171E"},
-    {"#DBDBDB", "#2C323E"},
-    {"#323A3C", "#E7EBF2"},
-    {"#6B6B6A", "#9FA7B6"},
-    {"#303A3C", "#E3E7EF"},
-    {"#FEFFFF", "#08090C"},/*deep obsidian viewport ground*/
-    {ThemeColor::Grey450,     "#13161D"},
-    {"#363636", "#B6BDCB"},
-    {"#F0F0F1", "#202530"},
-    {ThemeColor::Grey500,     "#3A404F"},
-    {"#D7E8DE", "#1B2029"},
-    {"#2B3436", "#838B9A"},
-    {"#ABABAB", "#A6AEBC"},
-    {"#D9D9D9", "#161A22"},
-    {"#EBF9F0", "#1E232D"},
-    {"#DBFDE7", "#1A1F28"},
-    {"#ADADAD", "#CDD3DF"},
+    {ThemeColor::Warning,     "#F59E0B"},/*functional warning*/
+    {ThemeColor::Danger,      "#EF4444"},/*functional error / danger*/
+    {ThemeColor::Link,        "#D1D5DB"},/*silver link*/
+    {ThemeColor::TextPrimary, "#E8EAED"},/*primary text and active icons*/
+    {"#2C2C2E", "#D1D5DB"},
+    {"#E5E7EB", "#36393F"},/*borders and dividers*/
+    {ThemeColor::TextMuted,   "#9CA3AF"},/*secondary text and inactive icons*/
+    {ThemeColor::TextMutedBright, "#D1D5DB"},
+    {"#ACACAC", "#6B7280"},
+    {ThemeColor::Grey300,     "#292C31"},/*input and dropdown backgrounds*/
+    {ThemeColor::Grey350,     "#202226"},/*menus and toolbars*/
+    {ThemeColor::TextSecondary, "#E8EAED"},
+    {ThemeColor::TextDisabled,  "#6B7280"},
+    {ThemeColor::White,       "#1C1E22"},/*sidebar and panels*/
+    {ThemeColor::Grey200,     "#202226"},/*menus and toolbars*/
+    {ThemeColor::Grey250,     "#1C1E22"},/*sidebar and panels*/
+    {"#3B4446", "#151619"},/*window background and title bar*/
+    {ThemeColor::Grey400,     "#36393F"},/*borders and dividers*/
+    {ThemeColor::LightBlue,   "#3D424A"},/*active tab and selected control background*/
+    {"#DBFDD5", "#3D424A"},
+    {"#000000", "#E8EAED"},
+    {"#F4F4F4", "#202226"},
+    {"#F7F7F7", "#1C1E22"},
+    {"#DBDBDB", "#36393F"},
+    {"#323A3C", "#E8EAED"},
+    {"#6B6B6A", "#9CA3AF"},
+    {"#303A3C", "#E8EAED"},
+    {"#FEFFFF", "#151619"},/*window background*/
+    {ThemeColor::Grey450,     "#36393F"},
+    {"#363636", "#9CA3AF"},
+    {"#F0F0F1", "#292C31"},
+    {ThemeColor::Grey500,     "#4B5058"},
+    {"#D7E8DE", "#292C31"},
+    {"#2B3436", "#9CA3AF"},
+    {"#ABABAB", "#9CA3AF"},
+    {"#D9D9D9", "#292C31"},
+    {"#EBF9F0", "#292C31"},
+    {"#DBFDE7", "#292C31"},
+    {"#ADADAD", "#9CA3AF"},
     //y
-    {"#e0ffff", "#9EA7B8"},
-    {"#afeeff", "#D4DAE6"},
+    {"#e0ffff", "#9CA3AF"},
+    {"#afeeff", "#D1D5DB"},
 };
 
 std::map<wxColour, wxColour> const & StateColor::GetDarkMap() 

@@ -283,7 +283,14 @@ void Button::render(wxDC& dc)
                 text = wxControl::Ellipsize(text, dc, wxELLIPSIZE_END, size.x - pt.x);
             pt.y += (rcContent.height - textSize.y) / 2;
         }
-        dc.SetTextForeground(text_color.colorForStates(states));
+        wxColour fg = text_color.colorForStates(states);
+        const bool is_dark = (StateColor::darkModeColorFor(ThemeColor::White) != ThemeColor::White);
+        if (is_dark) {
+            const wxColour bg = background_color.colorForStates(states);
+            if (bg.IsOk() && bg.Alpha() > 0 && bg.GetLuminance() > 0.65 && fg.GetLuminance() > 0.65)
+                fg = wxColour("#151619");
+        }
+        dc.SetTextForeground(fg);
         dc.DrawText(text, pt);
     }
 }

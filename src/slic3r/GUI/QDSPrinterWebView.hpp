@@ -132,6 +132,9 @@ public:
     void RunScript(const wxString &javascript);
     //void OnScriptMessageReceived(wxWebViewEvent &event);
     void OnScriptMessage(wxWebViewEvent &evt);
+    void SetDevicePlusEnabled(bool enabled);
+    bool IsDevicePlusEnabled() const { return m_device_plus_active; }
+    void LaunchDevicePlusBackend();
     void UpdateLayout();
     void OnScroll(wxScrollWinEvent &event);
     void OnScrollup(wxScrollWinEvent &event);
@@ -385,6 +388,11 @@ private:
     std::string                           m_select_type;
 
     wxWebView* m_browser;
+    wxWebView* m_boss_device_browser{ nullptr };
+    wxTimer* m_device_plus_retry_timer{ nullptr };
+    int m_device_plus_retry_count{ 0 };
+    bool m_device_plus_active{ false };
+    size_t m_legacy_status_page{ 0 };
     long m_zoomFactor;
 
     DeviceButton*                         add_button{ nullptr };

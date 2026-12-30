@@ -257,18 +257,13 @@ DPIFrame(NULL, wxID_ANY, "", wxDefaultPosition, wxDefaultSize, BORDERLESS_FRAME_
     MARGINS margins = {0, 0, 0, 1};
     DwmExtendFrameIntoClientArea(hwnd, &margins);
 
-    // BoSs Studio: Enable Windows 11 native dark chrome, rounded frame & smoked-titanium border
-    // (Using numeric DWM attributes so it compiles cleanly across all Windows SDK versions; ignored safely on older OS)
+    // BoSs Studio Graphite: Flat dark window titlebar & border (no glassmorphism/blur/acrylic)
     const BOOL dark_mode = TRUE;
     DwmSetWindowAttribute(hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark_mode, sizeof(dark_mode));
-    const DWORD corner_pref = 2 /*DWMWCP_ROUND*/;
-    DwmSetWindowAttribute(hwnd, 33 /*DWMWA_WINDOW_CORNER_PREFERENCE*/, &corner_pref, sizeof(corner_pref));
-    const COLORREF border_color = RGB(0x2A, 0x2F, 0x3A);
+    const COLORREF border_color = RGB(0x36, 0x39, 0x3F);
     DwmSetWindowAttribute(hwnd, 34 /*DWMWA_BORDER_COLOR*/, &border_color, sizeof(border_color));
-    const COLORREF caption_color = RGB(0x0E, 0x11, 0x17);
+    const COLORREF caption_color = RGB(0x15, 0x16, 0x19);
     DwmSetWindowAttribute(hwnd, 35 /*DWMWA_CAPTION_COLOR*/, &caption_color, sizeof(caption_color));
-    const DWORD backdrop_type = 3 /*DWMSBT_TRANSIENTWINDOW / Acrylic*/;
-    DwmSetWindowAttribute(hwnd, 38 /*DWMWA_SYSTEMBACKDROP_TYPE*/, &backdrop_type, sizeof(backdrop_type));
 
     // Lock / unlock notices, logged in MSWWindowProc to place display changes on a timeline.
     if (!::WTSRegisterSessionNotification((HWND)GetHandle(), NOTIFY_FOR_THIS_SESSION))
@@ -4088,6 +4083,26 @@ void MainFrame::init_menubar_as_editor()
     //m_topbar->AddDropDownMenuItem(config_item);
     // BoSs Studio: Custom Tools & Marketplace Menu
     wxMenu* bossToolsMenu = new wxMenu();
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("Switch Device View (BoSs Device Plus / Legacy Fluidd)"), wxT("Toggle between the 8-section BoSs Device Plus workspace and legacy Fluidd view"),
+        [this](wxCommandEvent &) {
+            if (m_printer_view) {
+                const bool next_enabled = !m_printer_view->IsDevicePlusEnabled();
+                if (wxGetApp().app_config) {
+                    wxGetApp().app_config->set("boss_device_plus_enabled", next_enabled ? "true" : "false");
+                }
+                m_printer_view->SetDevicePlusEnabled(next_enabled);
+            }
+        }, "", nullptr, [this]() { return m_printer_view != nullptr; }, this);
+    append_menu_item(
+        bossToolsMenu, wxID_ANY, wxT("Open BoSs Device Plus in Browser"), wxT("Launch local BoSs Device Plus backend and open http://127.0.0.1:17425/"),
+        [this](wxCommandEvent &) {
+            if (m_printer_view) {
+                m_printer_view->LaunchDevicePlusBackend();
+            }
+            wxLaunchDefaultBrowser(wxT("http://127.0.0.1:17425/"));
+        }, "", nullptr, []() { return true; }, this);
+    bossToolsMenu->AppendSeparator();
     append_menu_item(
         bossToolsMenu, wxID_ANY, wxT("BoSs Power Suite (AI, Tailscale, Calib, Nonlinear)"), wxT("Launch BoSs Studio 7-tab Power Suite"),
         [](wxCommandEvent &) {

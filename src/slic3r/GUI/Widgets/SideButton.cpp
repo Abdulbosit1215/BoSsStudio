@@ -3,6 +3,7 @@
 
 #include <wx/dcclient.h>
 #include <wx/dcgraph.h>
+#include <wx/image.h>
 
 BEGIN_EVENT_TABLE(SideButton, wxPanel)
 EVT_LEFT_DOWN(SideButton::mouseDown)
@@ -206,16 +207,31 @@ void SideButton::paintEvent(wxPaintEvent& evt)
 void SideButton::dorender(wxDC& dc, wxDC& text_dc)
 {
     wxSize size = GetSize();
+    const bool is_dark = (StateColor::darkModeColorFor(ThemeColor::White) != ThemeColor::White);
 
-    // draw background
+    // draw background (flush with tab toolbar in dark Graphite mode)
     dc.SetPen(wxNullPen);
-    dc.SetBrush(StateColor::darkModeColorFor(bottom_color));
+    dc.SetBrush(is_dark ? wxColour("#202226") : StateColor::darkModeColorFor(bottom_color));
     dc.DrawRectangle(0, 0, size.x, size.y);
 
     int states = state_handler.states();
-    dc.SetBrush(wxBrush(background_color.colorForStates(states)));
+    const bool is_disabled = (states & StateColor::Disabled) != 0;
+    wxColour bg_col = background_color.colorForStates(states);
+    wxColour bd_col = border_color.colorForStates(states);
+    wxColour fg_col = text_color.colorForStates(states);
+    if (is_dark) {
+        if (is_disabled) {
+            bg_col = wxColour("#292C31");
+            bd_col = wxColour("#36393F");
+            fg_col = wxColour("#9CA3AF");
+        } else if (bg_col.GetLuminance() > 0.65) {
+            // Silver primary action button (#D1D5DB / #F1F3F5 / #B8BEC7): dark ink (#151619)
+            fg_col = wxColour("#151619");
+        }
+    }
 
-    dc.SetPen(wxPen(border_color.colorForStates(states)));
+    dc.SetBrush(wxBrush(bg_col));
+    dc.SetPen(wxPen(bd_col));
     int pen_width = dc.GetPen().GetWidth();
 
 
@@ -281,7 +297,23 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
         //QDS extra pixels for icon
         pt.x += icon_offset;
         pt.y += (rcContent.height - szIcon.y) / 2;
-        dc.DrawBitmap(icon.bmp(), pt);
+        if (is_dark && !is_disabled && bg_col.GetLuminance() > 0.65) {
+            wxImage img = icon.bmp().ConvertToImage();
+            if (img.IsOk() && img.GetData() != nullptr) {
+                unsigned char* rgb = img.GetData();
+                const int px_count = img.GetWidth() * img.GetHeight();
+                for (int i = 0; i < px_count; ++i) {
+                    rgb[i * 3 + 0] = 0x15;
+                    rgb[i * 3 + 1] = 0x16;
+                    rgb[i * 3 + 2] = 0x19;
+                }
+                dc.DrawBitmap(wxBitmap(img), pt);
+            } else {
+                dc.DrawBitmap(icon.bmp(), pt);
+            }
+        } else {
+            dc.DrawBitmap(icon.bmp(), pt);
+        }
         //QDS norrow size between text and icon
         pt.x += szIcon.x + 5;
         pt.y = rcContent.y;
@@ -298,7 +330,7 @@ void SideButton::dorender(wxDC& dc, wxDC& text_dc)
         pt.y -= FromDIP(1);
 #endif
         text_dc.SetFont(GetFont());
-        text_dc.SetTextForeground(text_color.colorForStates(states));
+        text_dc.SetTextForeground(fg_col);
         text_dc.DrawText(text, pt);
     }
 }

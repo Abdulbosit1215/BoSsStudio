@@ -119,7 +119,7 @@ static const float SLIDER_RIGHT_MARGIN          = 124.0f;
 static const float SLIDER_BOTTOM_MARGIN         = 64.0f;
 
 float GLCanvas3D::DEFAULT_BG_LIGHT_COLOR[3] = { 0.906f, 0.906f, 0.906f };
-float GLCanvas3D::DEFAULT_BG_LIGHT_COLOR_DARK[3] = { 0.329f, 0.329f, 0.353f };
+float GLCanvas3D::DEFAULT_BG_LIGHT_COLOR_DARK[3] = { 36.0f / 255.0f, 39.0f / 255.0f, 44.0f / 255.0f }; // Graphite #24272C
 float GLCanvas3D::ERROR_BG_LIGHT_COLOR[3] = { 0.753f, 0.192f, 0.039f };
 float GLCanvas3D::ERROR_BG_LIGHT_COLOR_DARK[3] = { 0.753f, 0.192f, 0.039f };
 

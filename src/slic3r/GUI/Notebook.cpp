@@ -29,11 +29,15 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
 #endif //__WINDOWS__
 
     wxColour default_btn_bg;
+    if (Slic3r::GUI::wxGetApp().dark_mode()) {
+        default_btn_bg = wxColour("#202226");
+    } else {
 #ifdef __APPLE__
-    default_btn_bg = wxColour("#3B4446"); // Gradient #414B4E
+        default_btn_bg = wxColour("#3B4446"); // Gradient #414B4E
 #else
-    default_btn_bg = wxColour("#2D2D30"); // Gradient #414B4E
+        default_btn_bg = wxColour("#2D2D30"); // Gradient #414B4E
 #endif
+    }
 
    
     SetBackgroundColour(default_btn_bg);
@@ -65,6 +69,37 @@ ButtonsListCtrl::ButtonsListCtrl(wxWindow *parent, wxBoxSizer* side_tools) :
     // QDS: disable custom paint
     //this->Bind(wxEVT_PAINT, &ButtonsListCtrl::OnPaint, this);
     Bind(wxEVT_SYS_COLOUR_CHANGED, [this](auto& e){
+        const bool is_dark = Slic3r::GUI::wxGetApp().dark_mode();
+        SetBackgroundColour(is_dark ? wxColour("#202226") :
+#ifdef __APPLE__
+            wxColour("#3B4446")
+#else
+            wxColour("#2D2D30")
+#endif
+        );
+        const int cur = m_selection;
+        for (int idx = 0; idx < int(m_pageButtons.size()); ++idx) {
+            const bool selected = (idx == cur);
+            if (is_dark) {
+                m_pageButtons[idx]->SetBackgroundColor(selected
+                    ? StateColor(std::pair{wxColour("#464C55"), (int) StateColor::Hovered},
+                                 std::pair{wxColour("#3D424A"), (int) StateColor::Normal})
+                    : StateColor(std::pair{wxColour("#292C31"), (int) StateColor::Hovered},
+                                 std::pair{wxColour("#202226"), (int) StateColor::Normal}));
+                m_pageButtons[idx]->SetTextColor(selected
+                    ? StateColor(std::pair{wxColour("#E8EAED"), (int) StateColor::Normal})
+                    : StateColor(std::pair{wxColour("#E8EAED"), (int) StateColor::Hovered},
+                                 std::pair{wxColour("#9CA3AF"), (int) StateColor::Normal}));
+            } else {
+                m_pageButtons[idx]->SetBackgroundColor(selected
+                    ? StateColor(std::pair{wxColour(68, 121, 251), (int) StateColor::Hovered},
+                                 std::pair{wxColour(68, 121, 251), (int) StateColor::Normal})
+                    : StateColor(std::pair{wxColour(107, 107, 107), (int) StateColor::Hovered},
+                                 std::pair{wxColour(59, 68, 70), (int) StateColor::Normal}));
+                m_pageButtons[idx]->SetTextColor(StateColor(std::pair{wxColour(254, 254, 254), (int) StateColor::Normal}));
+            }
+        }
+        Refresh();
     });
 }
 
@@ -154,30 +189,39 @@ void ButtonsListCtrl::SetSelection(int sel)
 {
     if (m_selection == sel)
         return;
-    // QDS: change button color
-    wxColour selected_btn_bg("#4479FB");    // Gradient #4479FB
+    const bool is_dark = Slic3r::GUI::wxGetApp().dark_mode();
     if (m_selection >= 0) {
-        StateColor bg_color = StateColor(
-        std::pair{wxColour(107, 107, 107), (int) StateColor::Hovered},
-        std::pair{wxColour(59, 68, 70), (int) StateColor::Normal});
+        StateColor bg_color = is_dark
+            ? StateColor(
+                std::pair{wxColour("#292C31"), (int) StateColor::Hovered},
+                std::pair{wxColour("#202226"), (int) StateColor::Normal})
+            : StateColor(
+                std::pair{wxColour(107, 107, 107), (int) StateColor::Hovered},
+                std::pair{wxColour(59, 68, 70), (int) StateColor::Normal});
         m_pageButtons[m_selection]->SetBackgroundColor(bg_color);
-        StateColor text_color = StateColor(
-        std::pair{wxColour(254,254, 254), (int) StateColor::Normal}
-        );
+        StateColor text_color = is_dark
+            ? StateColor(
+                std::pair{wxColour("#E8EAED"), (int) StateColor::Hovered},
+                std::pair{wxColour("#9CA3AF"), (int) StateColor::Normal})
+            : StateColor(
+                std::pair{wxColour(254, 254, 254), (int) StateColor::Normal});
         m_pageButtons[m_selection]->SetSelected(false);
         m_pageButtons[m_selection]->SetTextColor(text_color);
     }
     m_selection = sel;
 
-    // y96
-    StateColor bg_color = StateColor(
-        std::pair{wxColour(68, 121, 251), (int) StateColor::Hovered},
-        std::pair{wxColour(68, 121, 251), (int) StateColor::Normal});
+    StateColor bg_color = is_dark
+        ? StateColor(
+            std::pair{wxColour("#464C55"), (int) StateColor::Hovered},
+            std::pair{wxColour("#3D424A"), (int) StateColor::Normal})
+        : StateColor(
+            std::pair{wxColour(68, 121, 251), (int) StateColor::Hovered},
+            std::pair{wxColour(68, 121, 251), (int) StateColor::Normal});
     m_pageButtons[m_selection]->SetBackgroundColor(bg_color);
 
-    StateColor text_color = StateColor(
-        std::pair{wxColour(254, 254, 254), (int) StateColor::Normal}
-        );
+    StateColor text_color = is_dark
+        ? StateColor(std::pair{wxColour("#E8EAED"), (int) StateColor::Normal})
+        : StateColor(std::pair{wxColour(254, 254, 254), (int) StateColor::Normal});
     m_pageButtons[m_selection]->SetSelected(true);
     m_pageButtons[m_selection]->SetTextColor(text_color);
     
@@ -207,13 +251,22 @@ bool ButtonsListCtrl::InsertPage(size_t n, const wxString &text, bool bSelect /*
         btn->SetMaxSize({btn_width_label_max * em / 10, btn_height * em / 10});
     }
 
-    StateColor bg_color = StateColor(
-        std::pair{wxColour(107, 107, 107), (int) StateColor::Hovered},
-        std::pair{wxColour(59, 68, 70), (int) StateColor::Normal});
+    const bool is_dark = Slic3r::GUI::wxGetApp().dark_mode();
+    StateColor bg_color = is_dark
+        ? StateColor(
+            std::pair{wxColour("#292C31"), (int) StateColor::Hovered},
+            std::pair{wxColour("#202226"), (int) StateColor::Normal})
+        : StateColor(
+            std::pair{wxColour(107, 107, 107), (int) StateColor::Hovered},
+            std::pair{wxColour(59, 68, 70), (int) StateColor::Normal});
 
     btn->SetBackgroundColor(bg_color);
-    StateColor text_color = StateColor(
-        std::pair{wxColour(254,254, 254), (int) StateColor::Normal});
+    StateColor text_color = is_dark
+        ? StateColor(
+            std::pair{wxColour("#E8EAED"), (int) StateColor::Hovered},
+            std::pair{wxColour("#9CA3AF"), (int) StateColor::Normal})
+        : StateColor(
+            std::pair{wxColour(254, 254, 254), (int) StateColor::Normal});
     btn->SetTextColor(text_color);
     btn->SetInactiveIcon(inactive_bmp_name);
     btn->SetSelected(false);

@@ -948,6 +948,12 @@ endif()
 # Resources install target, configure fhs.hpp on UNIX
 if (WIN32)
     install(DIRECTORY "${SLIC3R_RESOURCES_DIR}/" DESTINATION "${CMAKE_INSTALL_PREFIX}/resources")
+    if (EXISTS "${CMAKE_SOURCE_DIR}/boss_tools")
+        install(DIRECTORY "${CMAKE_SOURCE_DIR}/boss_tools/" DESTINATION "${CMAKE_INSTALL_PREFIX}/boss_tools"
+            PATTERN "__pycache__" EXCLUDE
+            PATTERN "*.pyc" EXCLUDE
+        )
+    endif()
 elseif (SLIC3R_FHS)
     # CMAKE_INSTALL_FULL_DATAROOTDIR: read-only architecture-independent data root (share)
     set(SLIC3R_FHS_RESOURCES "${CMAKE_INSTALL_FULL_DATAROOTDIR}/QIDIStudio")

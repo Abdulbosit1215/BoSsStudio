@@ -408,16 +408,18 @@ wxBitmap* BitmapCache::load_svg(const std::string &light_bitmap_name, unsigned t
     // map of color replaces
     std::map<std::string, std::string> replaces;
     if (dark_mode && dark_bitmap_name.empty()) {
-        replaces["\"#262E30\""] = "\"#EFEFF0\"";
-        replaces["\"#323A3D\""] = "\"#B3B3B5\"";
-        replaces["\"#808080\""] = "\"#818183\"";
+        replaces["\"#262E30\""] = "\"#E8EAED\"";
+        replaces["\"#323A3D\""] = "\"#D1D5DB\"";
+        replaces["\"#808080\""] = "\"#9CA3AF\"";
         //replaces["\"#ACACAC\""] = "\"#54545A\"";
-        replaces["\"#CECECE\""] = "\"#54545B\"";
-        replaces["\"#6B6B6B\""] = "\"#818182\"";
-        replaces["\"#909090\""] = "\"#FFFFFF\"";
+        replaces["\"#CECECE\""] = "\"#36393F\"";
+        replaces["\"#6B6B6B\""] = "\"#9CA3AF\"";
+        replaces["\"#909090\""] = "\"#E8EAED\"";
         replaces["\"#00FF00\""] = "\"#FF0000\"";
-        replaces["\"#F1F1F1\""] = "\"#36363B\"";
-        replaces["\"#DBDBDB\""] = "\"#4A4A51\"";
+        replaces["\"#F1F1F1\""] = "\"#202226\"";
+        replaces["\"#DBDBDB\""] = "\"#36393F\"";
+        replaces["\"#4479fb\""] = "\"#D1D5DB\"";
+        replaces["\"#4479FB\""] = "\"#D1D5DB\"";
     }
     if (!new_color.empty())
         replaces["\"#4479fb\""] = "\"" + new_color + "\"";

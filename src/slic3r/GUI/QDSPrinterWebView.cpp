@@ -11,6 +11,7 @@
 
 // cj_1
 #include <wx/wx.h>
+#include <wx/filefn.h>
 #include <wx/timer.h>
 #include <wx/sizer.h>
 #include <wx/toolbar.h>
@@ -438,7 +439,10 @@ void QDSPrinterWebView::TransitionToDisconnected(const DisconnectTransitionOptio
         m_web.Clear();
     }
     if ((options.blank_browser || options.load_placeholder) && m_status_book) {
-        m_status_book->ChangeSelection(0);
+        m_legacy_status_page = 0;
+        if (!m_device_plus_active) {
+            m_status_book->ChangeSelection(0);
+        }
     }
     if (options.reset_mainframe_context && wxGetApp().mainframe) {
         wxGetApp().mainframe->is_net_url = false;
@@ -491,7 +495,10 @@ void QDSPrinterWebView::TransitionToLocalDevice(const std::string& device_id, De
     if (expert_mode) {
         m_device_manager->setSelected(m_cur_deviceId);
         m_device_manager->reconnectDevice(m_cur_deviceId);
-        m_status_book->ChangeSelection(0);
+        m_legacy_status_page = 0;
+        if (!m_device_plus_active) {
+            m_status_book->ChangeSelection(0);
+        }
         allsizer->Layout();
         FormatUrl(into_u8(ip));
     }
@@ -509,7 +516,10 @@ void QDSPrinterWebView::TransitionToLocalDevice(const std::string& device_id, De
             }
         }
 
-        m_status_book->ChangeSelection(1);
+        m_legacy_status_page = 1;
+        if (!m_device_plus_active) {
+            m_status_book->ChangeSelection(1);
+        }
         LoadDisconnectPageOnly();
         allsizer->Layout();
         if (wxGetApp().mainframe != nullptr) {
@@ -606,7 +616,10 @@ void QDSPrinterWebView::TransitionToCloudDevice(const NetDevice& device, DeviceB
     });
 
 
-    m_status_book->ChangeSelection(1);
+    m_legacy_status_page = 1;
+    if (!m_device_plus_active) {
+        m_status_book->ChangeSelection(1);
+    }
     LoadDisconnectPageOnly();
     m_device_manager->setSelected(device.serial_number);
     clearPendingCommands();
@@ -732,7 +745,10 @@ void QDSPrinterWebView::TransitionToNetDeviceViaLocal(const NetDevice& net_devic
         device->box_is_update = true;
     }
 
-    m_status_book->ChangeSelection(1);
+    m_legacy_status_page = 1;
+    if (!m_device_plus_active) {
+        m_status_book->ChangeSelection(1);
+    }
     LoadDisconnectPageOnly();
     allsizer->Layout();
     if (wxGetApp().mainframe != nullptr) {
@@ -1187,9 +1203,34 @@ QDSPrinterWebView::QDSPrinterWebView(wxWindow* parent) :
             }
 			t_status_sizer->Add(t_status_page, wxSizerFlags(1).Expand());
 
+            // BoSs Studio Device Plus (Page 2 — reversible fallback to legacy Pages 0/1)
+            wxPanel* t_boss_device_panel = new wxPanel(m_status_book, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxTAB_TRAVERSAL, wxT("boss_device_panel"));
+            wxBoxSizer* t_boss_device_sizer = new wxBoxSizer(wxHORIZONTAL);
+            t_boss_device_panel->SetSizer(t_boss_device_sizer); {
+                m_boss_device_browser = WebView::CreateWebView(t_boss_device_panel, "");
+                if (m_boss_device_browser != nullptr) {
+                    t_boss_device_sizer->Add(m_boss_device_browser, wxSizerFlags(1).Expand());
+                    m_boss_device_browser->Bind(wxEVT_WEBVIEW_ERROR, [this](wxWebViewEvent& evt) {
+                        if (m_device_plus_active && m_device_plus_retry_timer && m_device_plus_retry_count < 6) {
+                            ++m_device_plus_retry_count;
+                            m_device_plus_retry_timer->StartOnce(700);
+                        }
+                        evt.Skip();
+                    });
+                }
+            }
+
         }
 		m_status_book->AddPage(t_browser_panel, "", false);
 		m_status_book->AddPage(t_status_panel, "", false);
+        if (m_boss_device_browser != nullptr && m_boss_device_browser->GetParent() != nullptr) {
+            m_status_book->AddPage(m_boss_device_browser->GetParent(), "", false);
+        } else {
+            // Destroy unused panel if WebView creation failed so no orphan widget overlaps legacy pages
+            if (wxWindow* orphan = m_status_book->FindWindow(wxT("boss_device_panel"))) {
+                orphan->Destroy();
+            }
+        }
     }
 
 	// TimedDisappearance hides itself after the timer expires.
@@ -1207,6 +1248,20 @@ QDSPrinterWebView::QDSPrinterWebView(wxWindow* parent) :
 
 
     m_status_book->ChangeSelection(0);
+
+    // BoSs Device Plus boot retry timer & feature-flag initialization
+    m_device_plus_retry_timer = new wxTimer(this, wxWindow::NewControlId());
+    Bind(wxEVT_TIMER, [this](wxTimerEvent&) {
+        if (m_device_plus_active && m_boss_device_browser != nullptr) {
+            WebView::LoadUrl(m_boss_device_browser, wxT("http://127.0.0.1:17425/"));
+        }
+    }, m_device_plus_retry_timer->GetId());
+    {
+        const std::string dp_flag = wxGetApp().app_config ? wxGetApp().app_config->get("boss_device_plus_enabled") : "";
+        if (dp_flag != "false" && m_boss_device_browser != nullptr && m_status_book->GetPageCount() >= 3) {
+            SetDevicePlusEnabled(true);
+        }
+    }
 
     //y74
     InitDeviceManager();
@@ -1786,6 +1841,11 @@ QDSPrinterWebView::~QDSPrinterWebView()
         Unbind(wxEVT_TIMER, &QDSPrinterWebView::onStatusRefreshTimer, this, m_status_refresh_timer->GetId());
         delete m_status_refresh_timer;
         m_status_refresh_timer = nullptr;
+    }
+    if (m_device_plus_retry_timer) {
+        m_device_plus_retry_timer->Stop();
+        delete m_device_plus_retry_timer;
+        m_device_plus_retry_timer = nullptr;
     }
 //dk13
 #if QDT_RELEASE_TO_PUBLIC
@@ -2374,22 +2434,77 @@ void QDSPrinterWebView::OnDeleteButtonClick(wxCommandEvent &event)
  //    pt::write_json(oss, req, false);
  //    RunScript(wxString::Format("window.postMessage(%s)", oss.str()));
  //}
+ void QDSPrinterWebView::LaunchDevicePlusBackend()
+ {
+     wxString bat = from_u8(resources_dir() + "/../boss_tools/launch_device_plus.bat");
+     bat.Replace("/", "\\");
+     if (wxFileExists(bat)) {
+         wxExecute(wxString::Format("cmd /c \"%s\"", bat), wxEXEC_ASYNC | wxEXEC_HIDE_CONSOLE);
+     }
+ }
+
+ void QDSPrinterWebView::SetDevicePlusEnabled(bool enabled)
+ {
+     if (!m_status_book) {
+         return;
+     }
+     if (enabled) {
+         if (m_boss_device_browser == nullptr || m_status_book->GetPageCount() < 3) {
+             return;
+         }
+         int cur_sel = m_status_book->GetSelection();
+         if (cur_sel == 0 || cur_sel == 1) {
+             m_legacy_status_page = static_cast<size_t>(cur_sel);
+         }
+         m_device_plus_active = true;
+         m_device_plus_retry_count = 0;
+         LaunchDevicePlusBackend();
+         if (allsizer && leftallsizer) {
+             allsizer->Show(leftallsizer, false, true);
+         }
+         m_status_book->ChangeSelection(2);
+         WebView::LoadUrl(m_boss_device_browser, wxT("http://127.0.0.1:17425/"));
+         if (allsizer) {
+             allsizer->Layout();
+         }
+         Layout();
+     } else {
+         m_device_plus_active = false;
+         if (m_device_plus_retry_timer) {
+             m_device_plus_retry_timer->Stop();
+         }
+         if (allsizer && leftallsizer) {
+             allsizer->Show(leftallsizer, true, true);
+         }
+         const size_t target_page = (m_legacy_status_page < 2 && m_legacy_status_page < m_status_book->GetPageCount()) ? m_legacy_status_page : 0;
+         m_status_book->ChangeSelection(target_page);
+         if (allsizer) {
+             allsizer->Layout();
+         }
+         Layout();
+     }
+ }
+
  void QDSPrinterWebView::OnScriptMessage(wxWebViewEvent &evt)
  {
      wxLogMessage("Script message received; value = %s, handler = %s", evt.GetString(), evt.GetMessageHandler());
-     // std::string response = wxGetApp().handle_web_request(evt.GetString().ToUTF8().data());
-     // if (response.empty())
-     //    return;
-     // SendRecentList(1);
-     ///* remove \n in response string */
-     // response.erase(std::remove(response.begin(), response.end(), '\n'), response.end());
-     // if (!response.empty()) {
-     //    m_response_js         = wxString::Format("window.postMessage('%s')", response);
-     //    wxCommandEvent *event = new wxCommandEvent(EVT_RESPONSE_MESSAGE, this->GetId());
-     //    wxQueueEvent(this, event);
-     //} else {
-     //    m_response_js.clear();
-     //}
+     if (m_boss_device_browser != nullptr && evt.GetEventObject() == m_boss_device_browser) {
+         const wxString cur_url = m_boss_device_browser->GetCurrentURL();
+         if (cur_url.StartsWith(wxT("http://127.0.0.1:17425"))) {
+             try {
+                 const nlohmann::json msg = nlohmann::json::parse(evt.GetString().ToUTF8().data());
+                 if (msg.is_object() && msg.value("type", std::string()) == "open_legacy_fluidd") {
+                     if (wxGetApp().app_config) {
+                         wxGetApp().app_config->set("boss_device_plus_enabled", "false");
+                     }
+                     CallAfter([this]() { SetDevicePlusEnabled(false); });
+                     return;
+                 }
+             } catch (...) {
+                 // Ignore malformed messages from local WebView
+             }
+         }
+     }
  }
  void QDSPrinterWebView::UpdateLayout()
  {

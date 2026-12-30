@@ -169,10 +169,10 @@ const ImVec4 ImGuiWrapper::COL_GREEN_LIGHT       = ImVec4(0.86f, 0.99f, 0.91f, 1
 const ImVec4 ImGuiWrapper::COL_HOVER             = { 0.933f, 0.933f, 0.933f, 1.0f };
 const ImVec4 ImGuiWrapper::COL_ACTIVE            = { 0.675f, 0.675f, 0.675f, 1.0f };
 const ImVec4 ImGuiWrapper::COL_SEPARATOR         = { 0.93f, 0.93f, 0.93f, 1.0f };
-const ImVec4 ImGuiWrapper::COL_SEPARATOR_DARK    = { 0.24f, 0.24f, 0.27f, 1.0f };
+const ImVec4 ImGuiWrapper::COL_SEPARATOR_DARK    = { 54 / 255.f, 57 / 255.f, 63 / 255.f, 1.0f }; // Graphite #36393F
 const ImVec4 ImGuiWrapper::COL_TITLE_BG          = { 0.745f, 0.745f, 0.745f, 1.0f };
 const ImVec4 ImGuiWrapper::COL_WINDOW_BG         = { 1.000f, 1.000f, 1.000f, 1.0f };
-const ImVec4 ImGuiWrapper::COL_WINDOW_BG_DARK    = { 45 / 255.f, 45 / 255.f, 49 / 255.f, 1.f };
+const ImVec4 ImGuiWrapper::COL_WINDOW_BG_DARK    = { 28 / 255.f, 30 / 255.f, 34 / 255.f, 1.f }; // Graphite #1C1E22
 const ImVec4 ImGuiWrapper::COL_QIDI             = {68.0f/ 255.0f, 121.0f / 255.0f, 251.0f / 255, 1.0f};
 const ImVec4 ImGuiWrapper::COL_QIDI_CHANGE      = {1.0f, 111.0 / 255.0f, 0.0f / 255, 1.0f};
 
@@ -2464,22 +2464,22 @@ void ImGuiWrapper::push_toolbar_style(const float scale)
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 2.0f * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 10.0f) * scale);
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 0.88f));                                        // 1
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGuiWrapper::COL_WINDOW_BG_DARK);                                   // 2
-        ImGui::PushStyleColor(ImGuiCol_TitleBg, ImGuiWrapper::COL_TITLE_BG);                                          // 3
-        ImGui::PushStyleColor(ImGuiCol_TitleBgActive, ImGuiWrapper::COL_TITLE_BG);                                    // 4
-        ImGui::PushStyleColor(ImGuiCol_Separator, ImGuiWrapper::COL_SEPARATOR_DARK);                                  // 5
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(62 / 255.0f, 62 / 255.0f, 69 / 255.0f, 1.00f));                 // 6
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(73 / 255.0f, 73 / 255.0f, 78 / 255.0f, 1.00f));          // 7
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(73 / 255.0f, 73 / 255.0f, 78 / 255.0f, 1.00f));           // 8
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(84 / 255.0f, 84 / 255.0f, 90 / 255.0f, 1.00f));         // 9
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(62 / 255.0f, 62 / 255.0f, 69 / 255.0f, 1.00f));          // 10
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(238 / 255.0f, 238 / 255.0f, 238 / 255.0f, 0.00f));             // 11
-        ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImVec4(43 / 255.0f, 64 / 255.0f, 54 / 255.0f, 1.00f));         // 12
-        ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(1.00f, 1.00f, 1.00f, 1.00f));                                // 13
-        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, ImVec4(0.42f, 0.42f, 0.42f, 1.00f));                            // 14
-        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, ImVec4(0.93f, 0.93f, 0.93f, 1.00f));                     // 15
-        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, ImVec4(0.93f, 0.93f, 0.93f, 1.00f));                      // 16
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(232 / 255.0f, 234 / 255.0f, 237 / 255.0f, 1.00f));                 // 1 (#E8EAED)
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGuiWrapper::COL_WINDOW_BG_DARK);                                   // 2 (#1C1E22)
+        ImGui::PushStyleColor(ImGuiCol_TitleBg, ImVec4(21 / 255.0f, 22 / 255.0f, 25 / 255.0f, 1.00f));                // 3 (#151619)
+        ImGui::PushStyleColor(ImGuiCol_TitleBgActive, ImVec4(21 / 255.0f, 22 / 255.0f, 25 / 255.0f, 1.00f));          // 4 (#151619)
+        ImGui::PushStyleColor(ImGuiCol_Separator, ImGuiWrapper::COL_SEPARATOR_DARK);                                  // 5 (#36393F)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(41 / 255.0f, 44 / 255.0f, 49 / 255.0f, 1.00f));                 // 6 (#292C31)
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));          // 7 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));           // 8 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));         // 9 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(41 / 255.0f, 44 / 255.0f, 49 / 255.0f, 1.00f));          // 10 (#292C31)
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(41 / 255.0f, 44 / 255.0f, 49 / 255.0f, 0.00f));                // 11
+        ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));         // 12 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(209 / 255.0f, 213 / 255.0f, 219 / 255.0f, 1.00f));           // 13 (#D1D5DB)
+        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, ImVec4(54 / 255.0f, 57 / 255.0f, 63 / 255.0f, 1.00f));          // 14 (#36393F)
+        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, ImVec4(156 / 255.0f, 163 / 255.0f, 175 / 255.0f, 1.00f));// 15 (#9CA3AF)
+        ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, ImVec4(209 / 255.0f, 213 / 255.0f, 219 / 255.0f, 1.00f)); // 16 (#D1D5DB)
     }
     else {
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f * scale);
@@ -2521,10 +2521,10 @@ void ImGuiWrapper::push_menu_style(const float scale)
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 10.0f) * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 4.0f * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGuiWrapper::COL_WINDOW_BG_DARK);
-        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.27f, 0.47f, 0.98f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.27f, 0.47f, 0.98f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.27f, 0.47f, 0.98f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(32 / 255.0f, 34 / 255.0f, 38 / 255.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.0f));
     }
     else {
         ImGuiWrapper::push_toolbar_style(scale);
@@ -2551,20 +2551,20 @@ void ImGuiWrapper::push_common_window_style(const float scale) {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowTitleAlign, ImVec2(0.05f, 0.50f) * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 3.0f * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 0.88f));                                   // 1
-        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGuiWrapper::COL_WINDOW_BG_DARK);                              // 2
-        ImGui::PushStyleColor(ImGuiCol_TitleBg, ImVec4(54 / 255.0f, 54 / 255.0f, 60 / 255.0f, 1.00f));           // 3
-        ImGui::PushStyleColor(ImGuiCol_TitleBgActive, ImVec4(54 / 255.0f, 54 / 255.0f, 60 / 255.0f, 1.00f));     // 4
-        ImGui::PushStyleColor(ImGuiCol_Separator, ImGuiWrapper::COL_SEPARATOR_DARK);                             // 5
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(1.00f, 1.00f, 1.00f, 1.00f));                              // 6
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.27f, 0.47f, 0.98f, 1.00f));                       // 7
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.27f, 0.47f, 0.98f, 1.00f));                        // 8
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(84 / 255.0f, 84 / 255.0f, 90 / 255.0f, 1.00f));    // 9
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(62 / 255.0f, 62 / 255.0f, 69 / 255.0f, 1.00f));     // 10
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(238 / 255.0f, 238 / 255.0f, 238 / 255.0f, 0.00f));        // 11
-        ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(1.00f, 1.00f, 1.00f, 1.00f));                           // 12
-        ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImVec4(43 / 255.0f, 64 / 255.0f, 54 / 255.0f, 1.00f));    // 13
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.27f, 0.47f, 0.98f, 1.00f));                       // 14
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(232 / 255.0f, 234 / 255.0f, 237 / 255.0f, 1.00f));           // 1 (#E8EAED)
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGuiWrapper::COL_WINDOW_BG_DARK);                              // 2 (#1C1E22)
+        ImGui::PushStyleColor(ImGuiCol_TitleBg, ImVec4(32 / 255.0f, 34 / 255.0f, 38 / 255.0f, 1.00f));           // 3 (#202226)
+        ImGui::PushStyleColor(ImGuiCol_TitleBgActive, ImVec4(32 / 255.0f, 34 / 255.0f, 38 / 255.0f, 1.00f));     // 4 (#202226)
+        ImGui::PushStyleColor(ImGuiCol_Separator, ImGuiWrapper::COL_SEPARATOR_DARK);                             // 5 (#36393F)
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(41 / 255.0f, 44 / 255.0f, 49 / 255.0f, 1.00f));            // 6 (#292C31)
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));     // 7 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));      // 8 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));    // 9 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(41 / 255.0f, 44 / 255.0f, 49 / 255.0f, 1.00f));     // 10 (#292C31)
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(41 / 255.0f, 44 / 255.0f, 49 / 255.0f, 0.00f));           // 11
+        ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(209 / 255.0f, 213 / 255.0f, 219 / 255.0f, 1.00f));      // 12 (#D1D5DB)
+        ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));    // 13 (#3D424A)
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(209 / 255.0f, 213 / 255.0f, 219 / 255.0f, 1.00f));  // 14 (#D1D5DB)
     }
     else {
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f * scale);
@@ -2596,12 +2596,12 @@ void ImGuiWrapper::pop_common_window_style() {
 
 void ImGuiWrapper::push_confirm_button_style() {
     if (m_is_dark_mode) {
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(68.0f/ 255.0f, 121.0f / 255.0f, 251.0f / 255.0f, 1.f));
-        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(68.0f/ 255.0f, 121.0f / 255.0f, 251.0f / 255.0f, 1.f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(100.f / 255.f, 150.f / 255.f, 255.f / 255.f, 1.f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.f / 255.f, 0.f / 255.f, 121.f / 255.f, 1.f));
-        ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(1.f, 1.f, 1.f, 0.88f));
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.f, 1.f, 1.f, 0.88f));
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(209.0f / 255.0f, 213.0f / 255.0f, 219.0f / 255.0f, 1.f));        // #D1D5DB
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(209.0f / 255.0f, 213.0f / 255.0f, 219.0f / 255.0f, 1.f));        // #D1D5DB
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(241.0f / 255.0f, 243.0f / 255.0f, 245.0f / 255.0f, 1.f)); // #F1F3F5
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(184.0f / 255.0f, 190.0f / 255.0f, 199.0f / 255.0f, 1.f));  // #B8BEC7
+        ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(21.0f / 255.0f, 22.0f / 255.0f, 25.0f / 255.0f, 1.f));        // #151619
+        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(21.0f / 255.0f, 22.0f / 255.0f, 25.0f / 255.0f, 1.f));             // #151619
     }
     else {
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(68.0f/ 255.0f, 121.0f / 255.0f, 251.0f / 255.0f, 1.f));
@@ -2662,11 +2662,11 @@ void ImGuiWrapper::push_combo_style(const float scale)
     if (m_is_dark_mode) {
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 1.0f * scale);
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f * scale);
-        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImGuiWrapper::COL_WINDOW_BG_DARK);
-        ImGui::PushStyleColor(ImGuiCol_BorderActive, ImVec4(0.27f, 0.47f, 0.98f, 1.00f));
-        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(0.27f, 0.47f, 0.98f, 0.0f));
-        ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(0.27f, 0.47f, 0.98f, 1.0f));
-        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(0.27f, 0.47f, 0.98f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, ImVec4(41 / 255.0f, 44 / 255.0f, 49 / 255.0f, 1.00f));       // #292C31
+        ImGui::PushStyleColor(ImGuiCol_BorderActive, ImVec4(209 / 255.0f, 213 / 255.0f, 219 / 255.0f, 1.00f));// #D1D5DB focus
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f)); // #3D424A
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));  // #3D424A
+        ImGui::PushStyleColor(ImGuiCol_Header, ImVec4(61 / 255.0f, 66 / 255.0f, 74 / 255.0f, 1.00f));        // #3D424A
         ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, ImGuiWrapper::COL_WINDOW_BG_DARK);
         ImGui::PushStyleColor(ImGuiCol_Button, {1.00f, 1.00f, 1.00f, 0.0f});
     } else {
@@ -2691,7 +2691,7 @@ void ImGuiWrapper::pop_combo_style()
 void ImGuiWrapper::push_radio_style()
 {
     if (m_is_dark_mode) {
-        ImGui::PushStyleColor(ImGuiCol_CheckMark, to_ImVec4(decode_color_to_float_array("#00675b"))); // ORCA use orca color for radio buttons
+        ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4(209 / 255.0f, 213 / 255.0f, 219 / 255.0f, 1.00f)); // Graphite #D1D5DB
     } else {
         ImGui::PushStyleColor(ImGuiCol_CheckMark, to_ImVec4(decode_color_to_float_array("#009688"))); // ORCA use orca color for radio buttons
     }

@@ -1,12 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="878.7" height="907.1" viewBox="0 0 878.7 907.1">
   <defs>
     <pattern id="peoDiamond" width="32" height="32" patternUnits="userSpaceOnUse">
-      <rect width="32" height="32" fill="#0A0B0E"/>
-      <polygon points="16,0 32,16 16,32 0,16" fill="#14171E" stroke="#2B303B" stroke-width="0.9"/>
-      <polygon points="16,4 28,16 16,28 4,16" fill="none" stroke="#E5E7EB" stroke-opacity="0.16" stroke-width="0.8"/>
+      <rect width="32" height="32" fill="#151619"/>
+      <polygon points="16,0 32,16 16,32 0,16" fill="#1C1E22" stroke="#292C31" stroke-width="0.9"/>
+      <polygon points="16,4 28,16 16,28 4,16" fill="none" stroke="#36393F" stroke-width="0.8"/>
     </pattern>
   </defs>
   <rect width="878.7" height="907.1" fill="url(#peoDiamond)"/>
-  <rect x="12" y="12" width="854.7" height="845" fill="none" stroke="#D6DBE5" stroke-opacity="0.32" stroke-width="2"/>
-  <text x="439.35" y="886" text-anchor="middle" fill="#E5E7EB" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">BoSs STUDIO • Q2 PEO DIAMOND EFFECT PLATE (270x270)</text>
+  <rect x="12" y="12" width="854.7" height="845" fill="none" stroke="#36393F" stroke-width="2"/>
+  <g transform="translate(26, 20) scale(0.042)">
+    <path fill="#D1D5DB" d="M546 739 C649 591 734 498 904 504 C1054 506 1237 509 1322 525 C1458 549 1584 643 1584 778 C1584 966 1328 1081 1001 1103 L1194 894 C1260 839 1462 830 1323 751 Q1270 717 1190 719 L745 719 Q608 718 546 739Z M387 1481 L744 922 Q763 890 807 890 L1046 888 C875 1119 703 1301 387 1481Z M611 1546 L833 1348 Q907 1277 1027 1277 L1274 1277 C1463 1277 1491 1104 1346 1073 Q1450 1036 1536 973 C1770 1081 1668 1478 1317 1476 L1030 1473 Q792 1470 611 1546Z"/>
+  </g>
+  <text x="439.35" y="886" text-anchor="middle" fill="#D1D5DB" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="3">BoSs STUDIO • Q2 PEO DIAMOND EFFECT PLATE (270x270)</text>
 </svg>

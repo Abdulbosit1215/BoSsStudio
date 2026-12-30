@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BoSs Studio — Device</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Left Sidebar: BoSs mark, Local/Link, Printer list, 8 Sections -->
+    <aside class="sidebar" aria-label="Device navigation">
+      <div class="brand-row">
+        <svg viewBox="340 450 1360 1140" aria-hidden="true">
+          <path fill="#E8EAED" d="M546 739 C649 591 734 498 904 504 C1054 506 1237 509 1322 525 C1458 549 1584 643 1584 778 C1584 966 1328 1081 1001 1103 L1194 894 C1260 839 1462 830 1323 751 Q1270 717 1190 719 L745 719 Q608 718 546 739Z M387 1481 L744 922 Q763 890 807 890 L1046 888 C875 1119 703 1301 387 1481Z M611 1546 L833 1348 Q907 1277 1027 1277 L1274 1277 C1463 1277 1491 1104 1346 1073 Q1450 1036 1536 973 C1770 1081 1668 1478 1317 1476 L1030 1473 Q792 1470 611 1546Z"/>
+        </svg>
+        <span class="brand-name">BoSs Studio</span>
+      </div>
+
+      <div class="mode-tabs" role="tablist" aria-label="Connection mode">
+        <button id="modeLocal" class="mode-tab active" role="tab" aria-selected="true" onclick="setAccessFilter('local')">Local</button>
+        <button id="modeLink" class="mode-tab" role="tab" aria-selected="false" onclick="setAccessFilter('link')">Link</button>
+      </div>
+
+      <div class="printer-toolbar">
+        <div class="row" style="gap:2px">
+          <button class="icon-btn" title="Add printer" onclick="openPrinterModal()">+</button>
+          <button class="icon-btn" title="Remove selected printer" onclick="confirmDeleteSelectedPrinter()">-</button>
+          <button class="icon-btn" title="Edit selected printer" onclick="openPrinterModal(true)">Edit</button>
+          <button class="icon-btn" title="Refresh capabilities & telemetry" onclick="refreshSelectedPrinter()">Sync</button>
+        </div>
+        <button class="icon-btn" title="Collapse sidebar" onclick="toggleSidebar()">&lt;</button>
+      </div>
+
+      <div id="printerList" class="printer-list" aria-label="Printers"></div>
+
+      <nav class="section-nav" aria-label="Device sections">
+        <button class="nav-item active" data-section="overview" onclick="switchSection('overview')">Overview</button>
+        <button class="nav-item" data-section="toolpath" onclick="switchSection('toolpath')">Live toolpath</button>
+        <button class="nav-item" data-section="monitoring" onclick="switchSection('monitoring')">AI monitoring <span id="navAiBadge" class="nav-tag">Off</span></button>
+        <div class="nav-divider"></div>
+        <button class="nav-item" data-section="queue" onclick="switchSection('queue')">Printers &amp; queue <span id="navQueueBadge" class="nav-tag">0</span></button>
+        <button class="nav-item" data-section="analytics" onclick="switchSection('analytics')">History &amp; costs</button>
+        <button class="nav-item" data-section="maintenance" onclick="switchSection('maintenance')">Maintenance <span id="navMaintBadge" class="nav-tag">0</span></button>
+        <div class="nav-divider"></div>
+        <button class="nav-item" data-section="automation" onclick="switchSection('automation')">Automation</button>
+        <button class="nav-item" data-section="macros" onclick="switchSection('macros')">Macros &amp; console</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="connFootStatus" class="mono">No printer selected</div>
+        <div class="footer-actions">
+          <button class="btn sm" onclick="toggleTheme()" id="themeToggleBtn">Light mode</button>
+          <button class="btn sm" onclick="openLegacyFluidd()" title="Open printer's original Fluidd/web UI">Legacy Fluidd</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="top-header">
+        <div class="header-left">
+          <h1 id="headerSectionTitle" class="header-title">Overview</h1>
+          <span id="headerPrinterName" class="header-printer">No printer selected</span>
+          <span id="headerConnPill" class="pill">Offline</span>
+        </div>
+        <div class="header-right">
+          <button class="btn sm" onclick="openLegacyFluidd()" id="hdrFluiddBtn" disabled>Open Fluidd</button>
+          <button class="btn danger" id="btnEstop" onclick="triggerEmergencyStop()" disabled>Emergency stop</button>
+          <button class="btn sm" onclick="openAlertsModal()">Alerts <span id="alertsCount" class="mono">0</span></button>
+        </div>
+      </header>
+
+      <main class="content-scroll">
+        <!-- ================= 1. OVERVIEW ================= -->
+        <section id="sec-overview" class="section-view active" aria-label="Overview">
+          <div class="grid-2">
+            <!-- Camera -->
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Chamber camera</span>
+                <div class="row" style="gap:6px">
+                  <select id="ovCamSource" onchange="refreshCamera('ov')" aria-label="Camera source"></select>
+                  <button class="btn sm" onclick="saveSnapshot()">Snapshot</button>
+                  <button class="btn sm" id="ovTimelapseBtn" onclick="toggleTimelapse()">Timelapse: Off</button>
+                  <button class="btn sm" onclick="refreshCamera('ov')">Reconnect</button>
+                  <button class="btn sm" onclick="expandCamera('ovCamImg')">Expand</button>
+                </div>
+              </div>
+              <div class="camera-frame">
+                <img id="ovCamImg" alt="Printer chamber camera feed" />
+                <div id="ovCamEmpty" class="camera-empty">
+                  <strong>No camera feed</strong>
+                  <span>Connect a printer with a Moonraker webcam or configure a camera URL.</span>
+                </div>
+                <span id="ovCamBadge" class="camera-overlay-badge">AI monitoring off</span>
+              </div>
+            </div>
+
+            <!-- Current Print -->
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Current print</span>
+                <span id="ovPrintState" class="pill">Standby</span>
+              </div>
+              <div class="row-between">
+                <strong id="ovFilename" style="font-size:14px">No active job</strong>
+                <span id="ovProgSource" class="card-sub">Progress unavailable</span>
+              </div>
+              <div class="row-between" style="margin-top:8px">
+                <span id="ovPct" class="kpi-val">0%</span>
+                <span id="ovRemaining" class="mono muted">—</span>
+              </div>
+              <div class="prog-bar"><div id="ovProgFill" class="prog-fill"></div></div>
+              <div class="stat-grid">
+                <div class="stat-item"><div class="k">Elapsed</div><div id="ovElapsed" class="v">—</div></div>
+                <div class="stat-item"><div class="k">Finish estimate</div><div id="ovEta" class="v">—</div></div>
+                <div class="stat-item"><div class="k">Layer</div><div id="ovLayer" class="v">—</div></div>
+                <div class="stat-item"><div class="k">Speed</div><div id="ovSpeed" class="v">—</div></div>
+                <div class="stat-item"><div class="k">Volumetric flow</div><div id="ovFlow" class="v">—</div></div>
+                <div class="stat-item"><div class="k">Filament used</div><div id="ovFilament" class="v">—</div></div>
+              </div>
+              <div class="row">
+                <button class="btn primary" id="btnPauseResume" onclick="pauseOrResume()" disabled>Pause</button>
+                <button class="btn danger" id="btnCancel" onclick="confirmCancelPrint()" disabled>Cancel</button>
+                <button class="btn" id="btnLayerPause" onclick="openLayerPauseModal()" disabled>Layer pause</button>
+                <button class="btn" id="btnExcludeObj" onclick="openExcludeObjectModal()" disabled>Exclude object</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <!-- Thermals -->
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Thermals</span>
+                <span class="card-sub" id="ovTempHint">Measured &amp; target</span>
+              </div>
+              <table>
+                <thead><tr><th>Sensor</th><th>Power</th><th>Actual</th><th>Target</th><th></th></tr></thead>
+                <tbody id="ovSensorsBody">
+                  <tr><td colspan="5" class="muted">No sensor telemetry available.</td></tr>
+                </tbody>
+              </table>
+              <div style="margin-top:10px">
+                <canvas id="tempChart" class="chart-canvas" width="600" height="150" aria-label="Temperature history chart"></canvas>
+              </div>
+            </div>
+
+            <!-- Print Controls -->
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Print controls</span>
+                <div class="row" style="gap:6px">
+                  <button class="btn sm" id="btnRestoreProfile" onclick="restorePriorProfile()" disabled>Restore prior</button>
+                  <button class="btn sm" onclick="openToolSettingsModal()">Tool settings</button>
+                </div>
+              </div>
+              <div class="seg-row" role="group" aria-label="Speed profiles">
+                <button class="btn sm" data-profile="Silent" onclick="selectProfilePreset('Silent')">Silent</button>
+                <button class="btn sm active-seg" data-profile="Standard" onclick="selectProfilePreset('Standard')">Standard</button>
+                <button class="btn sm" data-profile="Sport" onclick="selectProfilePreset('Sport')">Sport</button>
+                <button class="btn sm" data-profile="Custom" onclick="selectProfilePreset('Custom')">Custom</button>
+              </div>
+              <div class="col" style="gap:10px">
+                <div class="row-between">
+                  <label for="slSpeed" class="muted">Speed factor</label>
+                  <span id="valSpeed" class="mono">100%</span>
+                </div>
+                <input id="slSpeed" type="range" min="25" max="200" value="100" oninput="onProfileSlider()" />
+                <div class="row-between">
+                  <label for="slFlow" class="muted">Flow factor</label>
+                  <span id="valFlow" class="mono">100%</span>
+                </div>
+                <input id="slFlow" type="range" min="50" max="150" value="100" oninput="onProfileSlider()" />
+                <div class="row-between">
+                  <label for="slAccel" class="muted">Max acceleration</label>
+                  <span id="valAccel" class="mono">3000 mm/s²</span>
+                </div>
+                <input id="slAccel" type="range" min="500" max="15000" step="100" value="3000" oninput="onProfileSlider()" />
+              </div>
+              <div class="row-between" style="margin-top:12px">
+                <span id="ovXyz" class="mono muted">X —  Y —  Z —</span>
+                <div class="row" style="gap:6px">
+                  <button class="btn sm" onclick="previewProfile()">Preview</button>
+                  <button class="btn sm primary" onclick="applyProfile()">Apply profile</button>
+                </div>
+              </div>
+              <div id="profilePreviewBox" class="banner-info" style="display:none;margin-top:8px"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card row-between" style="cursor:pointer" onclick="switchSection('monitoring')">
+              <span class="card-title">AI monitoring</span>
+              <span id="ovAiSummary" class="muted">Disabled (alert-only default) &gt;</span>
+            </div>
+            <div class="card row-between" style="cursor:pointer" onclick="switchSection('queue')">
+              <span class="card-title">Next in queue</span>
+              <span id="ovQueueSummary" class="muted">Queue empty &gt;</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 2. LIVE TOOLPATH ================= -->
+        <section id="sec-toolpath" class="section-view" aria-label="Live toolpath">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Chamber camera</span>
+                <div class="row" style="gap:6px">
+                  <button class="btn sm" onclick="saveSnapshot()">Snapshot</button>
+                  <button class="btn sm" onclick="refreshCamera('tp')">Reconnect</button>
+                  <button class="btn sm" onclick="expandCamera('tpCamImg')">Expand</button>
+                </div>
+              </div>
+              <div class="camera-frame">
+                <img id="tpCamImg" alt="Live toolpath chamber camera" />
+                <div id="tpCamEmpty" class="camera-empty"><strong>No camera feed</strong><span>Live camera unavailable.</span></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">G-code preview</span>
+                <div class="row" style="gap:6px">
+                  <span id="tpSyncBadge" class="pill">Unavailable</span>
+                  <span id="tpLatencyBadge" class="pill">— ms</span>
+                  <button class="btn sm" onclick="loadLiveToolpath()">Reload</button>
+                </div>
+              </div>
+              <div class="toolpath-viewport">
+                <canvas id="tpCanvas" width="640" height="360"></canvas>
+              </div>
+              <div id="tpReason" class="card-sub" style="margin-top:6px">Drag to orbit · Shift+drag to pan · Scroll to zoom. Manual inspection never moves the printer.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="row-between" style="margin-bottom:8px">
+              <strong id="tpLayerLabel">Layer — of —</strong>
+              <div class="row" style="gap:10px;font-size:11px">
+                <span><span class="dot ok"></span> Completed</span>
+                <span><span class="dot warn"></span> Nozzle / Current</span>
+                <span><span class="dot muted"></span> Remaining</span>
+              </div>
+            </div>
+            <div class="row">
+              <button class="btn sm" id="tpPlayBtn" onclick="toggleToolpathPlay()">Play</button>
+              <button class="btn sm" onclick="stepToolpathLayer(-1)">-</button>
+              <input id="tpLayerSlider" type="range" min="1" max="1" value="1" style="flex:1" oninput="onToolpathScrub(this.value)" />
+              <button class="btn sm" onclick="stepToolpathLayer(1)">+</button>
+              <button class="btn sm primary" onclick="returnToLiveSync()">Return to live sync</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Print objects</span>
+                <span class="card-sub" id="tpObjCap">Firmware exclude_object status</span>
+              </div>
+              <div id="tpObjectsList" class="col"></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">Layer actions</span></div>
+              <div class="toggle-row">
+                <div><strong>Layer pause</strong><div id="tpPauseInfo" class="card-sub">No pause scheduled</div></div>
+                <button class="btn sm" onclick="openLayerPauseModal()">Schedule</button>
+              </div>
+              <div class="toggle-row">
+                <div><strong>Section height</strong><div id="tpHeightSub" class="card-sub">Variable height tracked per layer</div></div>
+                <span id="tpSectionHeight" class="mono">— mm</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 3. AI MONITORING ================= -->
+        <section id="sec-monitoring" class="section-view" aria-label="AI monitoring">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Chamber camera</span>
+                <div class="row" style="gap:6px">
+                  <button class="btn sm" onclick="runAiLiveCheck()">Check frame now</button>
+                  <button class="btn sm" onclick="saveSnapshot()">Snapshot</button>
+                  <button class="btn sm" onclick="refreshCamera('ai')">Reconnect</button>
+                </div>
+              </div>
+              <div class="camera-frame">
+                <img id="aiCamImg" alt="AI monitoring camera feed" />
+                <div id="aiCamEmpty" class="camera-empty"><strong>No camera feed</strong><span>Missing feeds are never classified as normal.</span></div>
+                <span id="aiStatusBadge" class="camera-overlay-badge">Idle</span>
+              </div>
+              <div id="aiDiskInfo" class="card-sub" style="margin-top:8px">Timelapse storage: checking...</div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <span class="card-title">Detection settings</span>
+                <span class="pill">Local CV · Cloud Off</span>
+              </div>
+              <div class="toggle-row">
+                <div><strong>Spaghetti &amp; print failure detection</strong><div class="card-sub">Local vision analysis on active job frames</div></div>
+                <input type="checkbox" id="setAiEnabled" onchange="saveAiSettings()" />
+              </div>
+              <div class="toggle-row">
+                <div><strong>Auto-pause on high confidence</strong><div class="card-sub">Off by default (alert-only). Max 1 pause/job, never auto-resumes.</div></div>
+                <input type="checkbox" id="setAiAutoPause" onchange="saveAiSettings()" />
+              </div>
+              <div class="toggle-row">
+                <div><strong>Ask before pausing</strong><div class="card-sub">Require user confirmation before sending PAUSE</div></div>
+                <input type="checkbox" id="setAiConfirmPause" checked onchange="saveAiSettings()" />
+              </div>
+              <div class="toggle-row">
+                <div><strong>Timelapse capture</strong><div class="card-sub">Layer- or time-based without modifying G-code</div></div>
+                <input type="checkbox" id="setTlEnabled" onchange="saveAiSettings()" />
+              </div>
+              <div class="row" style="margin-top:10px">
+                <div class="field"><label>Sensitivity (0.1–1.0)</label><input id="setAiSens" type="number" step="0.05" min="0.1" max="1.0" value="0.65" onchange="saveAiSettings()" /></div>
+                <div class="field"><label>Confidence threshold</label><input id="setAiThresh" type="number" step="0.05" min="0.3" max="0.98" value="0.72" onchange="saveAiSettings()" /></div>
+                <div class="field"><label>Persistence frames</label><input id="setAiPersist" type="number" min="1" max="15" value="3" onchange="saveAiSettings()" /></div>
+                <div class="field"><label>Cooldown (s)</label><input id="setAiCooldown" type="number" min="10" max="3600" value="180" onchange="saveAiSettings()" /></div>
+              </div>
+              <div class="row" style="margin-top:6px">
+                <div class="field"><label>Timelapse mode</label>
+                  <select id="setTlMode" onchange="saveAiSettings()"><option value="layer">Per layer</option><option value="time">Time interval</option></select>
+                </div>
+                <div class="field"><label>Interval (s)</label><input id="setTlInterval" type="number" min="2" max="600" value="15" onchange="saveAiSettings()" /></div>
+                <div class="field"><label>Output folder</label><input id="setTlDir" type="text" onchange="saveAiSettings()" /></div>
+              </div>
+              <div class="row-between" style="margin-top:10px">
+                <div><strong>Offline self-test</strong><div class="card-sub">Deterministic labeled normal + spaghetti frames, zero hardware side effects</div></div>
+                <button class="btn" onclick="runAiOfflineTest()">Run offline test</button>
+              </div>
+              <div id="aiTestResult" class="banner-info" style="display:none;margin-top:8px"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span class="card-title">Monitoring log</span><button class="btn sm" onclick="loadAiEvents()">Refresh</button></div>
+              <table>
+                <thead><tr><th>Time</th><th>Label</th><th>Confidence</th><th>Action</th><th></th></tr></thead>
+                <tbody id="aiEventsBody"><tr><td colspan="5" class="muted">No monitoring events recorded.</td></tr></tbody>
+              </table>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">Timelapses &amp; remote alerts</span><button class="btn sm" onclick="switchSection('automation')">Configure alerts</button></div>
+              <div id="timelapseList" class="col"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 4. PRINTERS & QUEUE ================= -->
+        <section id="sec-queue" class="section-view" aria-label="Printers and queue">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Printers</span>
+              <div class="row" style="gap:6px">
+                <button class="btn sm" onclick="discoverTailscalePrinters()">Discover Tailscale</button>
+                <button class="btn sm primary" onclick="openPrinterModal()">+ Add printer</button>
+              </div>
+            </div>
+            <table>
+              <thead><tr><th>Printer</th><th>Endpoint</th><th>Status</th><th>Active job</th><th>Progress</th><th>Capabilities</th><th></th></tr></thead>
+              <tbody id="printersTableBody"><tr><td colspan="7" class="muted">No printers configured yet.</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <span class="card-title">Print queue</span>
+                <div class="card-sub">Local schedules require BoSs Studio to remain running. Positive bed-clear &amp; readiness confirmation required before dispatch.</div>
+              </div>
+              <button class="btn sm primary" onclick="openAddQueueModal()">+ Add to queue</button>
+            </div>
+            <table>
+              <thead><tr><th>File</th><th>Material / Nozzle</th><th>Status</th><th>Schedule</th><th>Confirmations</th><th>Order</th><th>Actions</th></tr></thead>
+              <tbody id="queueTableBody"><tr><td colspan="7" class="muted">Queue is empty.</td></tr></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Printer storage</span>
+              <div class="row" style="gap:6px">
+                <input id="fileUploadInput" type="file" accept=".gcode,.gco,.g" style="display:none" onchange="uploadSelectedFile(this)" />
+                <button class="btn sm" onclick="document.getElementById('fileUploadInput').click()">Upload .gcode</button>
+                <button class="btn sm" onclick="loadPrinterFiles()">Refresh files</button>
+              </div>
+            </div>
+            <table>
+              <thead><tr><th>Filename</th><th>Size</th><th>Modified</th><th>Actions</th></tr></thead>
+              <tbody id="storageTableBody"><tr><td colspan="4" class="muted">Connect a printer to browse storage.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================= 5. HISTORY & COSTS ================= -->
+        <section id="sec-analytics" class="section-view" aria-label="History and costs">
+          <div class="row-between" style="margin-bottom:10px">
+            <div class="row" style="gap:6px">
+              <select id="anDays" onchange="loadAnalytics()">
+                <option value="7">Last 7 days</option>
+                <option value="30" selected>Last 30 days</option>
+                <option value="90">Last 90 days</option>
+                <option value="365">Last 365 days</option>
+              </select>
+              <select id="anScope" onchange="loadAnalytics()">
+                <option value="selected">Selected printer</option>
+                <option value="all">All printers</option>
+              </select>
+            </div>
+            <button class="btn sm" onclick="syncMoonrakerHistory()">Sync Moonraker history</button>
+          </div>
+
+          <div class="grid-5">
+            <div class="card"><div class="kpi-lbl">Print success</div><div id="anSuccess" class="kpi-val">—</div><div id="anSuccessDenom" class="card-sub">completed / (completed + failed)</div></div>
+            <div class="card"><div class="kpi-lbl">Print time</div><div id="anTime" class="kpi-val">—</div></div>
+            <div class="card"><div class="kpi-lbl">Energy used</div><div id="anEnergy" class="kpi-val">—</div><div class="card-sub" id="anEnergySrc">Estimated unless metered</div></div>
+            <div class="card"><div class="kpi-lbl">Estimated cost</div><div id="anCost" class="kpi-val">—</div></div>
+            <div class="card"><div class="kpi-lbl">Filament used</div><div id="anFil" class="kpi-val">—</div></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span class="card-title">Daily electricity use</span><span class="card-sub">Last 7 days (kWh)</span></div>
+              <canvas id="energyChart" class="chart-canvas" width="560" height="160"></canvas>
+            </div>
+            <div class="card">
+              <div class="card-head"><span class="card-title">Material &amp; electricity</span><button class="btn sm" onclick="openSpoolModal()">+ Add spool</button></div>
+              <div class="row" style="margin-bottom:10px">
+                <div class="field"><label>Currency</label><input id="setCurrency" type="text" value="USD" onchange="saveCostSettings()" /></div>
+                <div class="field"><label>Tariff / kWh</label><input id="setKwhRate" type="number" step="0.01" value="0.15" onchange="saveCostSettings()" /></div>
+                <div class="field"><label>Est. watts</label><input id="setWatts" type="number" step="10" value="180" onchange="saveCostSettings()" /></div>
+              </div>
+              <div id="spoolsList" class="col"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span class="card-title">Print history</span><span class="card-sub" id="anJobCount">0 jobs</span></div>
+            <table>
+              <thead><tr><th>Job</th><th>Result</th><th>Duration</th><th>Filament</th><th>Energy</th><th>Cost</th><th></th></tr></thead>
+              <tbody id="historyTableBody"><tr><td colspan="7" class="muted">No print history persisted yet.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================= 6. MAINTENANCE ================= -->
+        <section id="sec-maintenance" class="section-view" aria-label="Maintenance">
+          <div class="grid-4">
+            <div class="card"><div class="kpi-lbl">Lifetime component hrs (max)</div><div id="mtPrinterHrs" class="kpi-val">—</div></div>
+            <div class="card"><div class="kpi-lbl">Tracked components</div><div id="mtCompCount" class="kpi-val">0</div></div>
+            <div class="card"><div class="kpi-lbl">Due for service</div><div id="mtDueCount" class="kpi-val">0</div></div>
+            <div class="card"><div class="kpi-lbl">Service log entries</div><div id="mtLogCount" class="kpi-val">0</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Component usage</span>
+              <button class="btn sm primary" onclick="openMaintenanceModal()">+ Add component</button>
+            </div>
+            <div id="maintComponentsList" class="col"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span class="card-title">Inspection &amp; replacement history</span></div>
+            <table>
+              <thead><tr><th>Date</th><th>Action</th><th>Hours at service</th><th>Notes</th></tr></thead>
+              <tbody id="maintLogsBody"><tr><td colspan="4" class="muted">No service records yet.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================= 7. AUTOMATION ================= -->
+        <section id="sec-automation" class="section-view" aria-label="Automation">
+          <div class="banner-info">Credentials are stored via Windows DPAPI and redacted from all logs. Automation and post-print shutdown are disabled by default.</div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span class="card-title">Notification channels</span></div>
+              <div class="toggle-row">
+                <div><strong>Telegram</strong><div id="autoTgState" class="card-sub">Not configured</div></div>
+                <input type="checkbox" id="autoTgEnabled" onchange="saveAutomation()" />
+              </div>
+              <div class="row" style="margin:6px 0">
+                <div class="field"><label>Telegram Bot Token (DPAPI)</label><input id="autoTgToken" type="password" placeholder="Leave blank to keep existing" /></div>
+                <div class="field"><label>Chat ID</label><input id="autoTgChat" type="text" placeholder="e.g. 123456789" /></div>
+              </div>
+              <div class="toggle-row">
+                <div><strong>Discord</strong><div id="autoDcState" class="card-sub">Not configured</div></div>
+                <input type="checkbox" id="autoDcEnabled" onchange="saveAutomation()" />
+              </div>
+              <div class="field" style="margin:6px 0">
+                <label>Discord Webhook URL (DPAPI)</label>
+                <input id="autoDcWebhook" type="password" placeholder="Leave blank to keep existing" />
+              </div>
+              <div class="row" style="margin-top:10px">
+                <button class="btn primary" onclick="saveAutomation(true)">Save credentials &amp; channels</button>
+                <button class="btn" onclick="sendOptInTestNotification()">Send opt-in test alert</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span class="card-title">Notification events</span></div>
+              <div class="toggle-row"><div><strong>Print complete</strong><div class="card-sub">Final duration &amp; material usage</div></div><input type="checkbox" id="autoEvtComplete" onchange="saveAutomation()" /></div>
+              <div class="toggle-row"><div><strong>Print failure</strong><div class="card-sub">AI defect alerts</div></div><input type="checkbox" id="autoEvtFailure" onchange="saveAutomation()" /></div>
+              <div class="toggle-row"><div><strong>Include camera snapshot</strong><div class="card-sub">Opt-in media attachment when available</div></div><input type="checkbox" id="autoEvtSnap" onchange="saveAutomation()" /></div>
+              <div class="toggle-row"><div><strong>Maintenance reminders</strong><div class="card-sub">Component service interval alerts</div></div><input type="checkbox" id="autoEvtMaint" onchange="saveAutomation()" /></div>
+              <div class="toggle-row"><div><strong>Weekly report</strong><div class="card-sub">Usage, success rate &amp; energy summary</div></div><input type="checkbox" id="autoEvtWeekly" onchange="saveAutomation()" /></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-head"><span class="card-title">After printing &amp; shutdown interlocks</span></div>
+              <div class="toggle-row"><div><strong>Post-print cooling</strong><div class="card-sub">Wait until extruder &amp; bed drop below safe limits</div></div><input type="checkbox" id="autoCoolEnabled" onchange="saveAutomation()" /></div>
+              <div class="toggle-row"><div><strong>Conditional shutdown</strong><div class="card-sub">Requires verified completion, cool temps, no pending jobs &amp; Moonraker power device</div></div><input type="checkbox" id="autoShutEnabled" onchange="saveAutomation()" /></div>
+              <div class="row" style="margin-top:8px">
+                <div class="field"><label>Power device</label><input id="autoPowerDev" type="text" placeholder="Moonraker power device name" onchange="saveAutomation()" /></div>
+                <div class="field"><label>Safe nozzle (°C)</label><input id="autoSafeExt" type="number" value="50" onchange="saveAutomation()" /></div>
+                <div class="field"><label>Safe bed (°C)</label><input id="autoSafeBed" type="number" value="45" onchange="saveAutomation()" /></div>
+                <div class="field"><label>Countdown (s)</label><input id="autoCountdown" type="number" value="60" onchange="saveAutomation()" /></div>
+              </div>
+              <div id="shutdownInterlockBox" class="banner-info" style="margin-top:8px">Checking interlocks...</div>
+              <div class="row">
+                <button class="btn" onclick="startShutdownCountdown()">Start verified countdown</button>
+                <button class="btn danger" onclick="cancelShutdownCountdown()">Cancel countdown</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><span class="card-title">Delivery history (redacted)</span></div>
+              <table>
+                <thead><tr><th>Time</th><th>Channel</th><th>Status</th><th>Attempts</th><th>Error</th></tr></thead>
+                <tbody id="deliveriesBody"><tr><td colspan="5" class="muted">No deliveries yet.</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= 8. MACROS & CONSOLE ================= -->
+        <section id="sec-macros" class="section-view" aria-label="Macros and console">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Macro buttons</span>
+              <button class="btn sm primary" onclick="openMacroModal()">+ Add button</button>
+            </div>
+            <div id="macroButtonsRow" class="row" style="margin-bottom:8px"></div>
+            <div class="card-sub" id="discoveredMacrosLine">Discovered Klipper macros: none</div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Console</span>
+              <div class="row" style="gap:6px">
+                <input id="consoleFilter" type="text" placeholder="Filter output..." oninput="loadConsole()" style="width:160px" />
+                <button class="btn sm" onclick="copyConsole()">Copy</button>
+                <button class="btn sm" onclick="exportConsole()">Export redacted</button>
+                <button class="btn sm" onclick="clearConsole()">Clear view</button>
+              </div>
+            </div>
+            <div id="consoleBox" class="console-box" role="log" aria-live="polite"></div>
+            <div class="row" style="margin-top:8px">
+              <input id="consoleInput" type="text" placeholder="Enter Klipper G-code command (no host shell commands)" style="flex:1" onkeydown="if(event.key==='Enter') sendConsoleCommand()" />
+              <button class="btn primary" onclick="sendConsoleCommand()">Send</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><span class="card-title">Button configuration</span></div>
+            <table>
+              <thead><tr><th>Name</th><th>G-code template</th><th>Confirm</th><th></th></tr></thead>
+              <tbody id="macrosConfigBody"><tr><td colspan="4" class="muted">No custom macro buttons configured.</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Generic Reusable Modal -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div class="row-between" style="margin-bottom:10px">
+        <h3 id="modalTitle" style="margin:0">Dialog</h3>
+        <button class="icon-btn" onclick="closeModal()" aria-label="Close">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status"></div>
+  <script src="app.js"></script>
+</body>
+</html>
