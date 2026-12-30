@@ -1,8 +1,8 @@
 
 ![QIDIStudio logo](/resources/images/QIDIStudio.png?raw=true)
 
-# QIDIStudio
-QIDIStudio is a professional 3D printer slicing software，which is perfectly compatible with all printers and 3D printing filaments of QIDI Technology. Multi-platform support, simple inerface, easy to use, complate functions, easy to learn 3D printing.
+# BoSs Studio
+BoSs Studio is a professional 3D printer slicing software，which is perfectly compatible with all printers and 3D printing filaments of QIDI Technology, Because it is Forked from  Qidi Studio. Multi-platform support, simple inerface, easy to use, complate functions, easy to learn 3D printing.
 
 QIDIStudio is based on [BambuStudio](https://github.com/bambulab/BambuStudio) by Bambu Lab, Bambu Studio is based on [PrusaSlicer](https://github.com/prusa3d/PrusaSlicer) by Prusa Research, which is from [Slic3r](https://github.com/Slic3r/Slic3r) by Alessandro Ranellucci and the RepRap community.
 Thanks to Bambulab, PrusaSlicer and OrcaSlicer for their contributions to the 3D printing community.
