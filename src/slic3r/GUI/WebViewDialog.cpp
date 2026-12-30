@@ -1287,10 +1287,9 @@ void WebViewPanel::SendQidiModelList(bool on)
                     BOOST_LOG_TRIVIAL(error) << "SendQidiModelList error: " << error << " (HTTP " << status << ")";
                 });
 #else
-            // BoSs Studio: Enable Online Models marketplace tab directly without QIDI cloud API
+            // BoSs Studio: Marketplaces are hosted directly in the offline Home hub;
+            // avoid eagerly spawning a hidden MakerWorld WebView2 renderer at startup.
             m_online_type = "browse";
-            SetLeftMenuShow("online", 1);
-            MWLoad();
 #endif
         } else {
             std::string body2 = "{\"code\":200, \"data\":{\"records\":[]}}";

@@ -2929,6 +2929,33 @@ bool MainFrame::get_enable_print_status()
     return enable;
 }
 
+static void sync_split_option_button_style(SideButton* opt_btn, bool sibling_enabled)
+{
+    if (!opt_btn) return;
+    const bool is_dark = Slic3r::GUI::wxGetApp().dark_mode();
+    if (is_dark && !sibling_enabled) {
+        opt_btn->SetBackgroundColor(StateColor(
+            std::pair<wxColour, int>(wxColour("#3D424A"), (int)StateColor::Pressed),
+            std::pair<wxColour, int>(wxColour("#36393F"), (int)StateColor::Hovered),
+            std::pair<wxColour, int>(wxColour("#292C31"), (int)StateColor::Normal)));
+        opt_btn->SetBorderColor(StateColor(
+            std::pair<wxColour, int>(wxColour("#4B5058"), (int)StateColor::Hovered),
+            std::pair<wxColour, int>(wxColour("#36393F"), (int)StateColor::Normal)));
+    } else {
+        opt_btn->SetBackgroundColor(StateColor(
+            std::pair<wxColour, int>(wxColour(0x6B, 0x6B, 0x6B), (int)StateColor::Disabled),
+            std::pair<wxColour, int>(wxColour(0, 66, 255), (int)StateColor::Pressed),
+            std::pair<wxColour, int>(wxColour(116, 168, 255), (int)StateColor::Hovered),
+            std::pair<wxColour, int>(wxColour(68, 121, 251), (int)StateColor::Normal)));
+        opt_btn->SetBorderColor(StateColor(
+            std::pair<wxColour, int>(wxColour(0x6B, 0x6B, 0x6B), (int)StateColor::Disabled),
+            std::pair<wxColour, int>(wxColour(0, 66, 255), (int)StateColor::Pressed),
+            std::pair<wxColour, int>(wxColour(116, 168, 255), (int)StateColor::Hovered),
+            std::pair<wxColour, int>(wxColour(68, 121, 251), (int)StateColor::Normal)));
+    }
+    opt_btn->Refresh();
+}
+
 void MainFrame::update_side_button_style()
 {
     // QDS
@@ -2961,6 +2988,9 @@ void MainFrame::update_side_button_style()
     m_print_option_btn->SetExtraSize(wxSize(FromDIP(10), FromDIP(10)));
     m_print_option_btn->SetIconOffset(FromDIP(2));
     m_print_option_btn->SetMinSize(wxSize(FromDIP(24), FromDIP(24)));
+
+    sync_split_option_button_style(m_slice_option_btn, m_slice_btn->IsEnabled());
+    sync_split_option_button_style(m_print_option_btn, m_print_btn->IsEnabled());
 }
 
 void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_slice, bool can_print)
@@ -2993,6 +3023,8 @@ void MainFrame::update_slice_print_status(SlicePrintEventType event, bool can_sl
     BOOST_LOG_TRIVIAL(info) << boost::format("m_slice_select %1%: can_slice= %2%, can_print %3%, enable_slice %4%, enable_print %5% ")%m_slice_select % can_slice %can_print %enable_slice %enable_print;
     m_print_btn->Enable(enable_print);
     m_slice_btn->Enable(enable_slice);
+    sync_split_option_button_style(m_print_option_btn, enable_print);
+    sync_split_option_button_style(m_slice_option_btn, enable_slice);
     m_slice_enable = enable_slice;
     m_print_enable = enable_print;
 

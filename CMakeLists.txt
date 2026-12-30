@@ -954,6 +954,12 @@ if (WIN32)
             PATTERN "*.pyc" EXCLUDE
         )
     endif()
+    if (EXISTS "${CMAKE_SOURCE_DIR}/boss_mcp")
+        install(DIRECTORY "${CMAKE_SOURCE_DIR}/boss_mcp/" DESTINATION "${CMAKE_INSTALL_PREFIX}/boss_mcp"
+            PATTERN "__pycache__" EXCLUDE
+            PATTERN "*.pyc" EXCLUDE
+        )
+    endif()
 elseif (SLIC3R_FHS)
     # CMAKE_INSTALL_FULL_DATAROOTDIR: read-only architecture-independent data root (share)
     set(SLIC3R_FHS_RESOURCES "${CMAKE_INSTALL_FULL_DATAROOTDIR}/QIDIStudio")

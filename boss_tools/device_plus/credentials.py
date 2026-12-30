@@ -7,6 +7,8 @@ import ctypes.wintypes
 import json
 import os
 import re
+import threading
+import uuid
 from pathlib import Path
 from typing import Optional
 
@@ -102,6 +104,7 @@ class CredentialStore:
             vault_path = Path(appdata) / "BoSsStudio" / "credentials.vault.json"
         self.vault_path = Path(vault_path)
         self.vault_path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
 
     def _load(self) -> dict:
         if not self.vault_path.exists():
@@ -112,22 +115,24 @@ class CredentialStore:
             return {}
 
     def _save(self, data: dict) -> None:
-        tmp = self.vault_path.with_suffix(".tmp")
+        tmp = self.vault_path.parent / f"{self.vault_path.name}.{uuid.uuid4().hex}.tmp"
         tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
         os.replace(tmp, self.vault_path)
 
     def set_secret(self, ref: str, value: str) -> None:
-        data = self._load()
-        if not value:
-            data.pop(ref, None)
-        else:
-            protected = _dpapi_protect(value.encode("utf-8")).decode("ascii")
-            data[ref] = protected
-        self._save(data)
+        with self._lock:
+            data = self._load()
+            if not value:
+                data.pop(ref, None)
+            else:
+                protected = _dpapi_protect(value.encode("utf-8")).decode("ascii")
+                data[ref] = protected
+            self._save(data)
 
     def get_secret(self, ref: str) -> Optional[str]:
-        data = self._load()
-        blob = data.get(ref)
+        with self._lock:
+            data = self._load()
+            blob = data.get(ref)
         if not blob:
             return None
         try:
@@ -136,10 +141,12 @@ class CredentialStore:
             return None
 
     def has_secret(self, ref: str) -> bool:
-        return bool(self._load().get(ref))
+        with self._lock:
+            return bool(self._load().get(ref))
 
     def delete_secret(self, ref: str) -> None:
-        data = self._load()
-        if ref in data:
-            del data[ref]
-            self._save(data)
+        with self._lock:
+            data = self._load()
+            if ref in data:
+                del data[ref]
+                self._save(data)

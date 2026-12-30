@@ -125,10 +125,10 @@ def parse_gcode_bytes(
                 m_z = _Z_COMMENT.match(line)
                 if m_z:
                     z_hint = float(m_z.group(1))
-                    if current_layer is not None and current_layer["z"] == 0.0 and not current_layer["segments"]:
+                    if current_layer is not None and not current_layer["segments"]:
                         current_layer["z"] = round(z_hint, 3)
                         if len(layers) > 1:
-                            current_layer["height"] = round(z_hint - layers[-2]["z"], 3)
+                            current_layer["height"] = round(max(0.0, z_hint - layers[-2]["z"]), 3)
                 else:
                     m_obj = _OBJ_START_COMMENT.match(line)
                     if m_obj:

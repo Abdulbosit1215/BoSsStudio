@@ -11,6 +11,8 @@ import socket
 import threading
 import time
 import urllib.parse
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -93,12 +95,20 @@ class DevicePlusController:
 
         self._lock = threading.RLock()
         self._states: Dict[str, PrinterRuntimeState] = {}
-        self._toolpath_cache: Dict[str, Dict[str, Any]] = {}  # key: f"{printer_id}:{filename}:{size}"
+        self._toolpath_cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()  # bounded LRU (max 3)
         self._last_frame_cache: Dict[str, Tuple[bytes, str, float]] = {}  # printer_id -> (bytes, ctype, ts)
         self._last_tl_layer: Dict[str, int] = {}
         self._last_tl_ts: Dict[str, float] = {}
         self._tl_frame_counts: Dict[str, int] = {}
         self._last_active_job: Dict[str, Dict[str, Any]] = {}
+        self._last_ai_check_ts: Dict[str, float] = {}
+        self._poll_fail_counts: Dict[str, int] = {}
+        self._next_poll_after: Dict[str, float] = {}
+        self._last_retention_ts: float = time.time()
+        try:
+            self.timelapse.enforce_retention()
+        except Exception:
+            pass
 
         self._stop_event = threading.Event()
         self._poller_thread: Optional[threading.Thread] = None
@@ -169,6 +179,8 @@ class DevicePlusController:
                 self._append_console(printer_id, "sys", f"Connected to Moonraker {caps.get('moonraker_version','')} / Klipper {caps.get('klipper_version','')}")
 
             self.client.poll_telemetry(base_url, state, api_key=api_key)
+            self._poll_fail_counts[printer_id] = 0
+            self._next_poll_after.pop(printer_id, None)
 
             # Accumulate inferred maintenance hours while actively printing
             if state.print_state == "printing" and prev_state == "printing" and state.elapsed_s > prev_elapsed:
@@ -188,6 +200,11 @@ class DevicePlusController:
                 last_j = self._last_active_job.pop(printer_id, None)
                 if last_j:
                     self._record_finished_job(printer, state, last_j)
+                    juid = last_j.get("job_uid", "")
+                    if juid:
+                        self._last_tl_layer.pop(juid, None)
+                        self._last_tl_ts.pop(juid, None)
+                        self.detector.reset_job(juid)
 
             # Evaluate job-bound layer pauses & queue schedules
             lp_actions = self.scheduler.evaluate_layer_pauses(printer, state, base_url, api_key=api_key)
@@ -199,10 +216,25 @@ class DevicePlusController:
             # Optional layer-based timelapse capture (no motion/G-code injection)
             self._maybe_capture_timelapse(printer, state, api_key)
 
+            # Optional automatic local AI monitoring while printing (throttled every 10s; alert-only by default)
+            settings = self.storage.get_all_settings()
+            if settings.get("ai_enabled") and state.print_state == "printing":
+                now_ts = time.time()
+                if (now_ts - self._last_ai_check_ts.get(printer_id, 0.0)) >= 10.0:
+                    self._last_ai_check_ts[printer_id] = now_ts
+                    try:
+                        self.run_ai_check_on_printer(printer_id)
+                    except Exception as ai_exc:
+                        self._append_console(printer_id, "err", f"AI check skipped: {ai_exc}")
+
         except Exception as exc:
             state.connected = False
             state.stale = True
             state.last_error = redact_secrets(str(exc))
+            fails = self._poll_fail_counts.get(printer_id, 0) + 1
+            self._poll_fail_counts[printer_id] = fails
+            backoff = min(30.0, 5.0 * (2 ** min(3, fails - 1)))
+            self._next_poll_after[printer_id] = time.time() + backoff
             if prev_state != "offline":
                 self._append_console(printer_id, "err", f"Poll failed: {state.last_error}")
 
@@ -310,11 +342,25 @@ class DevicePlusController:
 
     def _poll_loop(self) -> None:
         while not self._stop_event.is_set():
+            now_ts = time.time()
+            if (now_ts - self._last_retention_ts) >= 21600.0:
+                self._last_retention_ts = now_ts
+                try:
+                    self.timelapse.enforce_retention()
+                except Exception:
+                    pass
             printers = self.storage.list_printers()
-            for p in printers:
-                if self._stop_event.is_set():
-                    break
-                self.poll_printer_once(p["id"], rediscover=False)
+            due = [p for p in printers if now_ts >= self._next_poll_after.get(p["id"], 0.0)]
+            if len(due) == 1:
+                self.poll_printer_once(due[0]["id"], rediscover=False)
+            elif len(due) > 1:
+                with ThreadPoolExecutor(max_workers=min(6, len(due))) as pool:
+                    futs = [pool.submit(self.poll_printer_once, p["id"], False) for p in due]
+                    for f in futs:
+                        try:
+                            f.result()
+                        except Exception:
+                            pass
             self._stop_event.wait(self.poll_interval_s)
 
     # ---------- High-Level Actions ----------
@@ -345,7 +391,10 @@ class DevicePlusController:
 
         meta_size = int(meta.get("size") or state.file_size or 0)
         cache_key = f"{printer_id}:{active_file}:{meta_size}"
-        parsed = self._toolpath_cache.get(cache_key)
+        with self._lock:
+            parsed = self._toolpath_cache.get(cache_key)
+            if parsed is not None:
+                self._toolpath_cache.move_to_end(cache_key)
         if parsed is None:
             raw = self.client.download_gcode(base_url, active_file, api_key=api_key)
             # Never substitute a mismatched file if caller or metadata expects a specific size/hash
@@ -356,7 +405,10 @@ class DevicePlusController:
                     "sync_precision": "unavailable",
                 }
             parsed = parse_gcode_bytes(raw, active_file)
-            self._toolpath_cache[cache_key] = parsed
+            with self._lock:
+                self._toolpath_cache[cache_key] = parsed
+                while len(self._toolpath_cache) > 3:
+                    self._toolpath_cache.popitem(last=False)
 
         if expected_sha256 and parsed["sha256"] != expected_sha256:
             return {
@@ -466,11 +518,23 @@ class DevicePlusController:
         kwh_rate = float(settings.get("kwh_rate") or 0.15)
         currency = str(settings.get("currency") or "USD")
 
-        spools = [s for s in self.storage.list_spools() if s.get("printer_id") == printer_id]
+        all_spools = self.storage.list_spools()
+        spools = [s for s in all_spools if s.get("printer_id") == printer_id]
         if not spools:
-            spools = self.storage.list_spools()
+            # Only fall back to unassigned spools; never deduct from another printer's spool
+            spools = [s for s in all_spools if not s.get("printer_id")]
         active_spool = spools[0] if spools else None
-        existing_uids = {h["job_uid"] for h in self.storage.list_history(printer_id=printer_id)}
+        existing_history = self.storage.list_history(printer_id=printer_id)
+        existing_uids = {h["job_uid"] for h in existing_history}
+        # Track locally recorded non-mr jobs by (filename, started_epoch) to prevent duplicate entries
+        local_recorded = []
+        for h in existing_history:
+            if not str(h.get("job_uid") or "").startswith("mr:"):
+                try:
+                    ts_val = datetime.fromisoformat(str(h.get("started_at") or "").replace("Z", "+00:00")).timestamp()
+                except Exception:
+                    ts_val = 0.0
+                local_recorded.append((h.get("filename") or "", ts_val, h.get("job_uid")))
 
         count = 0
         imported = 0
@@ -479,6 +543,17 @@ class DevicePlusController:
             if not uid:
                 continue
             full_uid = f"mr:{uid}"
+            st_ts = j.get("start_time")
+            fname_str = str(j.get("filename") or "unknown.gcode")
+            # Reconcile against already-recorded local completion of the same job so we never double-deduct
+            if full_uid not in existing_uids and st_ts:
+                st_epoch = float(st_ts)
+                matched_local = next(
+                    (l_uid for l_fn, l_ts, l_uid in local_recorded if l_fn == fname_str and abs(l_ts - st_epoch) <= 120.0),
+                    None,
+                )
+                if matched_local:
+                    full_uid = matched_local
             is_new = full_uid not in existing_uids
             status = str(j.get("status") or "completed").lower()
             mapped = "completed" if status == "completed" else ("cancelled" if status == "cancelled" else ("in_progress" if status == "in_progress" else "failed"))
@@ -581,12 +656,24 @@ def make_handler(ctrl: DevicePlusController):
         def log_message(self, fmt: str, *args: Any) -> None:
             return
 
+        def _cors_origin(self) -> Optional[str]:
+            origin = (self.headers.get("Origin") or "").strip()
+            if not origin:
+                return None
+            if origin == "null" or origin.startswith("file://") or re.match(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
+                return origin
+            return None
+
         def _send_json(self, code: int, payload: Any) -> None:
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            cors = self._cors_origin()
+            if cors:
+                self.send_header("Access-Control-Allow-Origin", cors)
+                self.send_header("Vary", "Origin")
             self.end_headers()
             self.wfile.write(body)
 
@@ -595,25 +682,48 @@ def make_handler(ctrl: DevicePlusController):
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
+            cors = self._cors_origin()
+            if cors:
+                self.send_header("Access-Control-Allow-Origin", cors)
+                self.send_header("Vary", "Origin")
             for k, v in (extra_headers or {}).items():
                 self.send_header(k, v)
             self.end_headers()
             self.wfile.write(data)
 
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            cors = self._cors_origin()
+            if cors:
+                self.send_header("Access-Control-Allow-Origin", cors)
+                self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.end_headers()
+
         def _read_json(self) -> Dict[str, Any]:
             length = int(self.headers.get("Content-Length") or 0)
             if length <= 0:
                 return {}
+            if length > 64 * 1024 * 1024:
+                raise ValueError("Request payload exceeds 64 MB limit")
             raw = self.rfile.read(length)
-            return json.loads(raw.decode("utf-8"))
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"Malformed JSON payload: {exc.msg}") from exc
+            if not isinstance(data, dict):
+                raise ValueError("JSON request body must be an object")
+            return data
 
         def _serve_static(self, rel_path: str) -> None:
             rel = rel_path.lstrip("/") or "index.html"
             if ".." in rel.split("/"):
                 self._send_json(403, {"error": "Forbidden path"})
                 return
-            target = (ctrl.web_root / rel).resolve()
-            if not str(target).startswith(str(ctrl.web_root.resolve())) or not target.is_file():
+            root = ctrl.web_root.resolve()
+            target = (root / rel).resolve()
+            if not target.is_relative_to(root) or not target.is_file():
                 self._send_json(404, {"error": "Not found"})
                 return
             ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
@@ -796,13 +906,16 @@ def make_handler(ctrl: DevicePlusController):
                     return
 
                 if path == "/api/printers/discover-tailscale":
-                    # Reuse existing tailscale_helper if available without touching hardware
+                    # Reuse existing tailscale_helper without touching hardware
                     try:
-                        from boss_tools.tailscale_helper import discover_printers
-                        found = discover_printers()
-                    except Exception:
+                        from boss_tools.tailscale_helper import discover_tailscale_printers
+                        ts_res = discover_tailscale_printers()
+                        found = ts_res.get("printers") or []
+                        ts_err = ts_res.get("error") or ""
+                    except Exception as ts_exc:
                         found = []
-                    self._send_json(200, {"discovered": found})
+                        ts_err = redact_secrets(str(ts_exc))
+                    self._send_json(200, {"discovered": found, "error": ts_err})
                     return
 
                 if path == "/api/queue":
@@ -929,7 +1042,10 @@ def make_handler(ctrl: DevicePlusController):
                             res = ctrl.client.send_gcode(base_url, script, api_key=api_key)
                             ctrl._append_console(pid, "tx", script.replace("\n", " ; "))
                         elif action == "set_temp":
-                            heater = str(body.get("heater") or "extruder")
+                            raw_heater = str(body.get("heater") or "extruder").strip()
+                            heater = raw_heater[len("heater_generic "):].strip() if raw_heater.startswith("heater_generic ") else raw_heater
+                            if not re.match(r"^[A-Za-z0-9_]+$", heater):
+                                raise ValueError(f"Invalid heater name: {raw_heater}")
                             target = float(body.get("target") or 0.0)
                             caps = state.capabilities or {}
                             max_t = float(caps.get("extruder_max_temp", 300.0) if heater == "extruder" else (caps.get("bed_max_temp", 120.0) if heater == "heater_bed" else caps.get("chamber_max_temp", 65.0)))
@@ -939,12 +1055,14 @@ def make_handler(ctrl: DevicePlusController):
                             res = ctrl.client.send_gcode(base_url, script, api_key=api_key)
                             ctrl._append_console(pid, "tx", script)
                         elif action == "set_fan":
-                            fan_id = str(body.get("fan") or "fan")
+                            fan_id = str(body.get("fan") or "fan").strip()
                             pct = max(0.0, min(100.0, float(body.get("speed_pct") or 0.0)))
                             if fan_id == "fan":
                                 script = f"M106 S{int(round(pct * 2.55))}"
                             else:
-                                fname = fan_id.replace("fan_generic ", "")
+                                fname = fan_id[len("fan_generic "):].strip() if fan_id.startswith("fan_generic ") else fan_id
+                                if not re.match(r"^[A-Za-z0-9_]+$", fname):
+                                    raise ValueError(f"Invalid fan name: {fan_id}")
                                 script = f"SET_FAN_SPEED FAN={fname} SPEED={pct/100.0:.2f}"
                             res = ctrl.client.send_gcode(base_url, script, api_key=api_key)
                             ctrl._append_console(pid, "tx", script)
@@ -1167,7 +1285,15 @@ def make_handler(ctrl: DevicePlusController):
                     ctrl.credentials.delete_secret(f"telegram_token:{pid}")
                     ctrl.credentials.delete_secret(f"discord_webhook:{pid}")
                     ok = ctrl.storage.delete_printer(pid)
-                    ctrl._states.pop(pid, None)
+                    with ctrl._lock:
+                        ctrl._states.pop(pid, None)
+                        ctrl._last_frame_cache.pop(pid, None)
+                        ctrl._last_ai_check_ts.pop(pid, None)
+                        ctrl._poll_fail_counts.pop(pid, None)
+                        ctrl._next_poll_after.pop(pid, None)
+                        ctrl._last_active_job.pop(pid, None)
+                        for ck in [k for k in list(ctrl._toolpath_cache.keys()) if k.startswith(f"{pid}:")]:
+                            ctrl._toolpath_cache.pop(ck, None)
                     self._send_json(200, {"deleted": ok})
                     return
 
@@ -1215,6 +1341,11 @@ def make_handler(ctrl: DevicePlusController):
     return Handler
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+
 def start_server(
     host: str = DEFAULT_HOST,
     port: int = DEFAULT_PORT,
@@ -1233,7 +1364,7 @@ def start_server(
         http_sender=http_sender,
         start_poller=start_poller,
     )
-    httpd = ThreadingHTTPServer((host, port), make_handler(ctrl))
+    httpd = ReusableThreadingHTTPServer((host, port), make_handler(ctrl))
     return httpd, ctrl
 
 

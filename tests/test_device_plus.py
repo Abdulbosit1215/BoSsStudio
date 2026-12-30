@@ -994,6 +994,60 @@ class DevicePlusOfflineTestSuite(unittest.TestCase):
         self.assertNotIn("subprocess", server_src)
         self.assertNotIn("os.system", server_src)
 
+    # 16. Regression checks: Loopback CORS, Q2 chamber heater prefix, G-code injection guard, traversal guard, multi-layer ;Z:
+    def test_16_security_cors_chamber_heater_and_layer_z(self) -> None:
+        pid = self._add_printer("Q2 Chamber", self.full_moon.base_url)
+        self._req("POST", f"/api/printers/{pid}/refresh", {})
+
+        # Chamber heater strips 'heater_generic ' prefix for Klipper SET_HEATER_TEMPERATURE
+        code, res = self._req("POST", f"/api/printers/{pid}/control", {"action": "set_temp", "heater": "heater_generic chamber", "target": 50})
+        self.assertEqual(code, 200, res)
+        gcode_reqs = [b.get("script") for m, p, b in self.full_moon.state.recorded_requests if p == "/printer/gcode/script" and isinstance(b, dict)]
+        self.assertIn("SET_HEATER_TEMPERATURE HEATER=chamber TARGET=50.0", gcode_reqs)
+
+        # Reject G-code injection in heater/fan names
+        code, _ = self._req("POST", f"/api/printers/{pid}/control", {"action": "set_temp", "heater": "extruder\nM112", "target": 200})
+        self.assertEqual(code, 400)
+        code, _ = self._req("POST", f"/api/printers/{pid}/control", {"action": "set_fan", "fan": "fan_generic aux\nM112", "speed_pct": 50})
+        self.assertEqual(code, 400)
+
+        # Strict loopback/file CORS: allow 'null' (file:// Home Hub), block external website origin
+        req_ok = urllib.request.Request(f"http://127.0.0.1:{self.server_port}/api/printers", headers={"Origin": "null"})
+        with urllib.request.urlopen(req_ok, timeout=4.0) as resp:
+            self.assertEqual(resp.headers.get("Access-Control-Allow-Origin"), "null")
+        req_ext = urllib.request.Request(f"http://127.0.0.1:{self.server_port}/api/printers", headers={"Origin": "https://evil.example"})
+        with urllib.request.urlopen(req_ext, timeout=4.0) as resp:
+            self.assertIsNone(resp.headers.get("Access-Control-Allow-Origin"))
+
+        # Malformed JSON returns 400 instead of 500
+        bad_req = urllib.request.Request(
+            f"http://127.0.0.1:{self.server_port}/api/settings",
+            data=b"{bad json",
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            urllib.request.urlopen(bad_req, timeout=4.0)
+            self.fail("Expected HTTP 400 for malformed JSON")
+        except urllib.error.HTTPError as exc:
+            self.assertEqual(exc.code, 400)
+
+        # Timelapse path traversal blocked
+        with self.assertRaises(ValueError):
+            self.ctrl.timelapse.encode_session("../../outside")
+
+        # Multi-layer ;LAYER_CHANGE + ;Z: preserves exact Z heights for layers > 0
+        from boss_tools.device_plus.gcode_toolpath import parse_gcode_bytes
+        sample = (
+            b"G90\nM83\n"
+            b";LAYER_CHANGE\n;Z:0.2\nG1 Z0.2\nG1 X10 Y10 E1.0\n"
+            b";LAYER_CHANGE\n;Z:0.4\nG1 Z0.4\nG1 X20 Y10 E1.0\n"
+            b";LAYER_CHANGE\n;Z:0.6\nG1 Z0.6\nG1 X20 Y20 E1.0\n"
+        )
+        parsed = parse_gcode_bytes(sample, "layers.gcode")
+        self.assertEqual(parsed["layer_count"], 3)
+        self.assertEqual([ly["z"] for ly in parsed["layers"]], [0.2, 0.4, 0.6])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

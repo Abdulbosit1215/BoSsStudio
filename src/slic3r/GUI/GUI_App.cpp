@@ -295,7 +295,7 @@ bool is_associate_files(std::wstring extend)
     wchar_t app_path[MAX_PATH];
     ::GetModuleFileNameW(nullptr, app_path, sizeof(app_path));
 
-    std::wstring prog_id             = L" QIDI.Studio.1";
+    std::wstring prog_id             = L" BoSs.Studio.1";
     std::wstring reg_base            = L"Software\\Classes";
     std::wstring reg_extension       = reg_base + L"\\." + extend;
 
@@ -2899,7 +2899,7 @@ void GUI_App::init_app_config()
             BOOST_LOG_TRIVIAL(error)
             << "Configuration file may be corrupted and is not able to be parsed.Please delete the file and try again.";
             throw Slic3r::RuntimeError(
-                _u8L("QIDIStudio configuration file read failed. Please manually backup and delete it, and then restart QIDIStudio software.") +
+                _u8L("BoSs Studio configuration file read failed. Please manually backup and delete it, and then restart BoSs Studio software.") +
                 "\n\n" + app_config->config_path() + "\n\n" + error);
         }
         // Save orig_version here, so its empty if no app_config existed before this run.
@@ -3432,7 +3432,7 @@ bool GUI_App::on_init_inner()
 
     //set preset text
     auto preset_path = fs::path(Slic3r::data_dir()) / PRESET_SYSTEM_DIR;
-    m_install_preset_fail_text = wxString::Format(_L("Failed to install preset files to %s.\nPlease make sure QIDI Studio has permission to delete and write in this directory,\nand it is not being occupied by the system or other applications."), preset_path.string());
+    m_install_preset_fail_text = wxString::Format(_L("Failed to install preset files to %s.\nPlease make sure BoSs Studio has permission to delete and write in this directory,\nand it is not being occupied by the system or other applications."), preset_path.string());
 
     // Set initialization of image handlers before any UI actions - See GH issue #7469
     wxInitAllImageHandlers();
@@ -8207,14 +8207,14 @@ bool GUI_App::load_language(wxString language, bool initial)
 
     if (! wxLocale::IsAvailable(language_info->Language)) {
     	// Loading the language dictionary failed.
-    	wxString message = "Switching QIDI Studio to language " + language_info->CanonicalName + " failed.";
+    	wxString message = "Switching BoSs Studio to language " + language_info->CanonicalName + " failed.";
 #if !defined(_WIN32) && !defined(__APPLE__)
         // likely some linux system
         message += "\nYou may need to reconfigure the missing locales, likely by running the \"locale-gen\" and \"dpkg-reconfigure locales\" commands.\n";
 #endif
         if (initial)
-        	message + "\n\nApplication will close.";
-        wxMessageBox(message, "QIDI Studio - Switching language failed", wxOK | wxICON_ERROR);
+        	message += "\n\nApplication will close.";
+        wxMessageBox(message, "BoSs Studio - Switching language failed", wxOK | wxICON_ERROR);
         if (initial)
 			std::exit(EXIT_FAILURE);
         else {
@@ -9819,8 +9819,8 @@ void GUI_App::associate_files(std::wstring extend)
     ::GetModuleFileNameW(nullptr, app_path, sizeof(app_path));
 
     std::wstring prog_path = L"\"" + std::wstring(app_path) + L"\"";
-    std::wstring prog_id = L" QIDI.Studio.1";
-    std::wstring prog_desc = L"QIDIStudio";
+    std::wstring prog_id = L" BoSs.Studio.1";
+    std::wstring prog_desc = L"BoSs Studio";
     std::wstring prog_command = prog_path + L" \"%1\"";
     std::wstring reg_base = L"Software\\Classes";
     std::wstring reg_extension = reg_base + L"\\." + extend;
@@ -9842,8 +9842,8 @@ void GUI_App::disassociate_files(std::wstring extend)
     ::GetModuleFileNameW(nullptr, app_path, sizeof(app_path));
 
     std::wstring prog_path = L"\"" + std::wstring(app_path) + L"\"";
-    std::wstring prog_id = L" QIDI.Studio.1";
-    std::wstring prog_desc = L"QIDIStudio";
+    std::wstring prog_id = L" BoSs.Studio.1";
+    std::wstring prog_desc = L"BoSs Studio";
     std::wstring prog_command = prog_path + L" \"%1\"";
     std::wstring reg_base = L"Software\\Classes";
     std::wstring reg_extension = reg_base + L"\\." + extend;

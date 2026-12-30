@@ -16,6 +16,10 @@ const STATE = {
   dragQueueId: null,
   alerts: [],
   selectedProfile: "Standard",
+  spoolMap: {},
+  jobMap: {},
+  macroMap: {},
+  camInFlight: false,
 };
 
 const SECTION_TITLES = {
@@ -40,7 +44,23 @@ function esc(s) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function jsArg(s) {
+  return esc(JSON.stringify(String(s ?? "")));
+}
+
+const PRINTER_THUMB_SVG = `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="6" y="4" width="28" height="32" rx="2.5" fill="#181A1E"/><rect x="10" y="9" width="20" height="19" rx="1" fill="#111316"/><path d="M10 15h20"/><rect x="17" y="13" width="6" height="5" rx="0.8" fill="#3B3F46"/><path d="M13 24h14" stroke-width="1.8"/><rect x="11" y="30" width="18" height="3" rx="0.8" fill="#2A2D33"/></svg>`;
+
+function updateSliderTrack(el) {
+  if (!el) return;
+  const min = Number(el.min || 0);
+  const max = Number(el.max || 100);
+  const val = Number(el.value || 0);
+  const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
+  el.style.setProperty("--pct", `${pct}%`);
 }
 
 function fmtDur(sec) {
@@ -48,9 +68,9 @@ function fmtDur(sec) {
   const s = Math.round(sec);
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (h > 0) return `${h}h ${m}m`;
-  if (m > 0) return `${m}m ${s % 60}s`;
-  return `${s}s`;
+  if (h > 0) return `${h} h ${m} min`;
+  if (m > 0) return `${m} min`;
+  return `${s} s`;
 }
 
 function fmtBytes(b) {
@@ -104,7 +124,8 @@ async function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme") || "dark";
   const next = cur === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
-  document.getElementById("themeToggleBtn").textContent = next === "dark" ? "Light mode" : "Dark mode";
+  const tb = document.getElementById("themeToggleBtn");
+  if (tb) tb.textContent = next === "dark" ? "Light" : "Dark";
   try {
     await api("/api/settings", { method: "POST", body: JSON.stringify({ theme: next }) });
   } catch {}
@@ -122,6 +143,9 @@ function setAccessFilter(mode) {
 }
 
 function switchSection(sec) {
+  if (STATE.activeSection === "toolpath" && sec !== "toolpath" && STATE.tpPlaying) {
+    toggleToolpathPlay();
+  }
   STATE.activeSection = sec;
   document.getElementById("headerSectionTitle").textContent = SECTION_TITLES[sec] || sec;
   document.querySelectorAll(".nav-item").forEach((b) => {
@@ -221,7 +245,7 @@ function renderPrinterList() {
   );
   const shown = filtered.length ? filtered : STATE.printers;
   if (!shown.length) {
-    list.innerHTML = `<div class="muted" style="font-size:12px;padding:6px 4px">No printers added.<br/><button class="btn sm primary" style="margin-top:6px" onclick="openPrinterModal()">+ Add printer</button></div>`;
+    list.innerHTML = `<div class="muted" style="font-size:12px;padding:8px 12px">No printers added.<br/><button class="btn sm primary" style="margin-top:8px" onclick="openPrinterModal()">+ Add printer</button></div>`;
     return;
   }
   list.innerHTML = shown
@@ -232,12 +256,17 @@ function renderPrinterList() {
         ? "Offline"
         : rt.print_state === "printing"
         ? `Printing · ${Math.round((rt.progress || 0) * 100)}%`
+        : rt.print_state === "standby"
+        ? "Ready"
         : rt.print_state || "Ready";
       return `
-        <button class="printer-card ${p.id === STATE.selectedId ? "active" : ""}" onclick="selectPrinter('${esc(p.id)}')">
-          <span class="printer-card-name">${esc(p.name)}</span>
-          <span class="printer-card-meta">${esc(p.host)}:${esc(p.port)}</span>
-          <span class="printer-card-status"><span class="dot ${dotCls}"></span><span>${esc(stTxt)}</span></span>
+        <button class="printer-card ${p.id === STATE.selectedId ? "active" : ""}" onclick="selectPrinter(${jsArg(p.id)})">
+          <div class="printer-thumb">${PRINTER_THUMB_SVG}</div>
+          <div class="printer-card-body">
+            <span class="printer-card-name">${esc(p.name)}</span>
+            <span class="printer-card-meta">${esc(p.host)}</span>
+            <span class="printer-card-status"><span class="dot ${dotCls}"></span><span>${esc(stTxt)}</span></span>
+          </div>
         </button>`;
     })
     .join("");
@@ -246,26 +275,25 @@ function renderPrinterList() {
 function renderHeader() {
   const p = selectedPrinter();
   const rt = STATE.runtime;
-  document.getElementById("headerPrinterName").textContent = p ? `${p.name} (${p.host}:${p.port})` : "No printer selected";
-  document.getElementById("hdrFluiddBtn").disabled = !p;
+  document.getElementById("headerPrinterName").textContent = p ? p.name : "No printer selected";
+  const fluiddBtn = document.getElementById("hdrFluiddBtn");
+  if (fluiddBtn) fluiddBtn.disabled = !p;
   document.getElementById("btnEstop").disabled = !p;
 
-  const pill = document.getElementById("headerConnPill");
+  const htxt = document.getElementById("headerConnText");
   const foot = document.getElementById("connFootStatus");
   if (!p) {
-    pill.textContent = "No printer";
-    pill.className = "pill";
-    foot.textContent = "No printer selected";
+    if (htxt) htxt.textContent = "No printer";
+    if (foot) foot.textContent = "No printer";
     return;
   }
   if (!rt || !rt.connected || rt.stale) {
-    pill.textContent = rt && rt.last_error ? "Offline / Stale" : "Offline";
-    pill.className = "pill danger";
-    foot.textContent = `${p.name}: Offline`;
+    if (htxt) htxt.textContent = "Offline";
+    if (foot) foot.textContent = "Offline";
   } else {
-    pill.textContent = `${rt.print_state} · ${rt.stream_latency_ms ?? "—"} ms`;
-    pill.className = rt.print_state === "error" ? "pill danger" : "pill ok";
-    foot.textContent = `${p.name}: Connected (${p.access_mode})`;
+    const lat = rt.stream_latency_ms != null ? ` · ${rt.stream_latency_ms} ms` : "";
+    if (htxt) htxt.textContent = `Connected${lat}`;
+    if (foot) foot.textContent = p.access_mode === "local" ? "Local LAN" : "Link / Tailscale";
   }
 }
 
@@ -373,7 +401,7 @@ function renderOverview() {
   const rt = STATE.runtime;
   const connected = !!(rt && rt.connected && !rt.stale);
 
-  // Camera sources
+  // Camera sources (only show dropdown if >1 camera so single-cam header stays clean)
   const camSel = document.getElementById("ovCamSource");
   const sources = (rt && rt.camera_sources) || [];
   const prevSrc = camSel.value;
@@ -381,32 +409,36 @@ function renderOverview() {
     ? sources.map((c) => `<option value="${esc(c.uid)}">${esc(c.name)}</option>`).join("")
     : `<option value="">No camera</option>`;
   if (prevSrc && sources.some((c) => c.uid === prevSrc)) camSel.value = prevSrc;
+  camSel.style.display = sources.length > 1 ? "" : "none";
 
-  document.getElementById("ovPrintState").textContent = connected ? rt.print_state : "Offline";
-  document.getElementById("ovFilename").textContent = connected && rt.filename ? rt.filename : "No active job";
+  const stateLabel = connected
+    ? (rt.print_state ? rt.print_state.charAt(0).toUpperCase() + rt.print_state.slice(1) : "Ready")
+    : "Offline";
+  document.getElementById("ovPrintState").textContent = stateLabel;
+  document.getElementById("ovFilename").textContent = connected && rt.filename ? rt.filename : "No active print";
   document.getElementById("ovProgSource").textContent =
-    connected && rt.progress_source !== "unavailable" ? `Progress: ${rt.progress_source}` : "Progress unavailable";
+    connected && rt.progress_source !== "unavailable" ? `Progress: ${rt.progress_source}` : "—";
   const pct = connected ? Math.round((rt.progress || 0) * 100) : 0;
   document.getElementById("ovPct").textContent = `${pct}%`;
   document.getElementById("ovProgFill").style.width = `${pct}%`;
   document.getElementById("ovRemaining").textContent =
-    connected && rt.remaining_s != null ? `${fmtDur(rt.remaining_s)} remaining (est.)` : "—";
+    connected && rt.remaining_s != null ? fmtDur(rt.remaining_s) : "—";
   document.getElementById("ovElapsed").textContent = connected && rt.elapsed_s ? fmtDur(rt.elapsed_s) : "—";
-  document.getElementById("ovEta").textContent = connected && rt.eta_iso ? new Date(rt.eta_iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " (est.)" : "—";
+  document.getElementById("ovEta").textContent =
+    connected && rt.eta_iso ? new Date(rt.eta_iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—";
   document.getElementById("ovLayer").textContent =
-    connected && rt.current_layer != null
-      ? `${rt.current_layer} / ${rt.total_layers ?? "?"} (${rt.layer_source})`
-      : "Unavailable";
+    connected && rt.current_layer != null ? `${rt.current_layer} / ${rt.total_layers ?? "?"}` : "—";
   document.getElementById("ovSpeed").textContent = connected && rt.speed_mm_s != null ? `${rt.speed_mm_s} mm/s` : "—";
   document.getElementById("ovFlow").textContent = connected && rt.volumetric_flow_mm3_s != null ? `${rt.volumetric_flow_mm3_s} mm³/s` : "—";
   document.getElementById("ovFilament").textContent = connected && rt.filament_used_mm != null ? `${(rt.filament_used_mm / 1000).toFixed(2)} m` : "—";
   document.getElementById("ovXyz").textContent =
-    connected && rt.xyz && rt.xyz[0] != null ? `X ${rt.xyz[0]}  Y ${rt.xyz[1]}  Z ${rt.xyz[2]} mm` : "X —  Y —  Z —";
+    connected && rt.xyz && rt.xyz[0] != null ? `X ${Number(rt.xyz[0]).toFixed(2)}   Y ${Number(rt.xyz[1]).toFixed(2)}   Z ${Number(rt.xyz[2]).toFixed(2)} mm` : "X —   Y —   Z — mm";
 
   const printing = connected && rt.print_state === "printing";
   const paused = connected && rt.print_state === "paused";
   const btnPR = document.getElementById("btnPauseResume");
-  btnPR.textContent = paused ? "Resume" : "Pause";
+  const btnPRLbl = document.getElementById("btnPauseLbl");
+  if (btnPRLbl) btnPRLbl.textContent = paused ? "Resume" : "Pause";
   btnPR.disabled = !(printing || paused);
   document.getElementById("btnCancel").disabled = !(printing || paused);
   document.getElementById("btnLayerPause").disabled = !(printing && rt.layer_source !== "unavailable");
@@ -417,38 +449,80 @@ function renderOverview() {
     rt.objects &&
     rt.objects.length > 0
   );
-  document.getElementById("btnRestoreProfile").disabled = !(connected && rt.prior_profile);
+  const restoreBtn = document.getElementById("btnRestoreProfile");
+  if (restoreBtn) restoreBtn.style.display = connected && rt.prior_profile ? "" : "none";
 
-  // Sensors table
+  // Sensors table (exact 4-column layout with colored dot + inline Enter/blur target input)
   const tbody = document.getElementById("ovSensorsBody");
+  const activeEl = document.activeElement;
+  const userEditingSensor = !!(activeEl && tbody.contains(activeEl) && activeEl.tagName === "INPUT");
   if (!connected || !rt.sensors || !rt.sensors.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">No sensor telemetry available.</td></tr>`;
+    if (!userEditingSensor) {
+      tbody.innerHTML = `<tr><td colspan="4" class="muted" style="padding:10px 4px">Connect a printer to read live thermals.</td></tr>`;
+    }
+  } else if (userEditingSensor) {
+    rt.sensors.forEach((s) => {
+      const pwrCell = document.getElementById(`pwr_${s.id}`);
+      const actCell = document.getElementById(`act_${s.id}`);
+      if (pwrCell) pwrCell.textContent = s.power_pct != null && s.power_pct > 0 ? `${s.power_pct}%` : "Off";
+      if (actCell) actCell.textContent = `${Number(s.actual).toFixed(1)} °C`;
+    });
   } else {
     tbody.innerHTML = rt.sensors
-      .map(
-        (s) => `
+      .map((s) => {
+        const dotCls = s.id === "extruder" ? "warn" : s.id === "heater_bed" ? "blue" : "danger";
+        const pwrTxt = s.power_pct != null && s.power_pct > 0 ? `${s.power_pct}%` : "Off";
+        return `
       <tr>
-        <td><strong>${esc(s.label)}</strong></td>
-        <td class="mono muted">${s.power_pct != null ? `${s.power_pct}%` : "—"}</td>
-        <td class="mono">${s.actual} °C</td>
-        <td class="mono">
+        <td><span class="sensor-name"><span class="dot ${dotCls}"></span>${esc(s.label)}</span></td>
+        <td class="num muted" id="pwr_${esc(s.id)}">${pwrTxt}</td>
+        <td class="num" id="act_${esc(s.id)}">${Number(s.actual).toFixed(1)} °C</td>
+        <td class="num">
           ${
             s.controllable
-              ? `<input type="number" id="tgt_${esc(s.id)}" value="${s.target ?? 0}" min="0" max="${s.max_temp || 300}" style="width:74px" />`
-              : `${s.target != null ? s.target + " °C" : "—"}`
+              ? `<span class="target-box"><input type="number" id="tgt_${esc(s.id)}" value="${Math.round(s.target ?? 0)}" min="0" max="${s.max_temp || 300}" onkeydown="if(event.key==='Enter'){this.blur()}" onchange="setHeaterTarget(${jsArg(s.id)})" /><span>°C</span></span>`
+              : `<span class="muted">${s.target != null ? Math.round(s.target) + " °C" : "—"}</span>`
           }
         </td>
-        <td>${s.controllable ? `<button class="btn sm" onclick="setHeaterTarget('${esc(s.id)}')">Set</button>` : ""}</td>
-      </tr>`
-      )
+      </tr>`;
+      })
       .join("");
   }
 
   // Sync acceleration slider max to real printer limit
   const maxAcc = (rt && rt.capabilities && rt.capabilities.max_accel_limit) || 15000;
-  document.getElementById("slAccel").max = String(Math.round(maxAcc));
+  const slAcc = document.getElementById("slAccel");
+  slAcc.max = String(Math.round(maxAcc));
+  updateSliderTrack(document.getElementById("slSpeed"));
+  updateSliderTrack(document.getElementById("slFlow"));
+  updateSliderTrack(slAcc);
 
   drawTempChart();
+}
+
+function toggleThermalPresets(evt) {
+  evt.stopPropagation();
+  const menu = document.getElementById("thermalPresetMenu");
+  if (menu) menu.classList.toggle("open");
+}
+
+async function applyThermalPreset(ext, bed, chamber) {
+  const menu = document.getElementById("thermalPresetMenu");
+  if (menu) menu.classList.remove("open");
+  const p = selectedPrinter();
+  if (!p) return showToast("Select a printer first.");
+  try {
+    await api(`/api/printers/${encodeURIComponent(p.id)}/control`, { method: "POST", body: JSON.stringify({ action: "set_temp", heater: "extruder", target: ext }) });
+    await api(`/api/printers/${encodeURIComponent(p.id)}/control`, { method: "POST", body: JSON.stringify({ action: "set_temp", heater: "heater_bed", target: bed }) });
+    const caps = (STATE.runtime && STATE.runtime.capabilities) || {};
+    if (caps.chamber_object && caps.chamber_object.startsWith("heater_generic")) {
+      await api(`/api/printers/${encodeURIComponent(p.id)}/control`, { method: "POST", body: JSON.stringify({ action: "set_temp", heater: caps.chamber_object, target: chamber }) });
+    }
+    showToast(ext === 0 && bed === 0 ? "Heaters turned off" : `Applied thermal preset (${ext}°C / ${bed}°C)`);
+    await loadPrintersAndState();
+  } catch (e) {
+    showToast(`Preset failed: ${e.message}`);
+  }
 }
 
 function drawTempChart() {
@@ -458,32 +532,52 @@ function drawTempChart() {
   const w = cv.width, h = cv.height;
   ctx.clearRect(0, 0, w, h);
   const style = getComputedStyle(document.documentElement);
-  ctx.fillStyle = style.getPropertyValue("--bg").trim() || "#151619";
-  ctx.fillRect(0, 0, w, h);
-
   const hist = (STATE.runtime && STATE.runtime.temp_history) || [];
-  // Horizontal grid
-  ctx.strokeStyle = style.getPropertyValue("--border").trim() || "#36393F";
+  const maxVal = hist.some((pt) => (pt.extruder || 0) > 220) ? 300 : 250;
+  const ticks = maxVal === 300 ? [0, 75, 150, 225, 300] : [0, 50, 100, 150, 200];
+
+  const padL = 34, padR = 22, padT = 10, padB = 22;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  ctx.strokeStyle = style.getPropertyValue("--border").trim() || "#2E3137";
   ctx.lineWidth = 1;
-  ctx.font = "11px Consolas, monospace";
-  ctx.fillStyle = style.getPropertyValue("--muted").trim() || "#9CA3AF";
-  [0, 100, 200, 300].forEach((val) => {
-    const y = h - 18 - (val / 300) * (h - 30);
+  ctx.font = "11px Segoe UI, sans-serif";
+  ctx.fillStyle = style.getPropertyValue("--muted").trim() || "#8E95A2";
+  ctx.textAlign = "right";
+  ticks.forEach((val) => {
+    const y = Math.round(padT + plotH - (val / maxVal) * plotH) + 0.5;
     ctx.beginPath();
-    ctx.moveTo(34, y);
-    ctx.lineTo(w - 8, y);
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
     ctx.stroke();
-    ctx.fillText(String(val), 4, y + 4);
+    ctx.fillText(String(val), padL - 6, y + 3.5);
   });
 
   if (hist.length < 2) {
-    ctx.fillText("Waiting for live thermal samples...", 48, h / 2);
+    ctx.textAlign = "left";
+    ctx.fillText("Waiting for live thermal samples...", padL + 8, padT + plotH / 2);
     return;
   }
+
+  // X-axis timestamps
+  ctx.textAlign = "center";
+  const labelCount = Math.min(6, hist.length);
+  for (let i = 0; i < labelCount; i++) {
+    const idx = Math.round((i / Math.max(1, labelCount - 1)) * (hist.length - 1));
+    const ts = hist[idx].ts;
+    if (ts) {
+      const d = new Date(ts * 1000);
+      const lbl = d.toTimeString().slice(0, 5);
+      const x = padL + (idx / Math.max(1, hist.length - 1)) * plotW;
+      ctx.fillText(lbl, x, h - 5);
+    }
+  }
+
   const series = [
     { key: "extruder", color: "#F59E0B" },
     { key: "bed", color: "#60A5FA" },
-    { key: "chamber", color: "#34D399" },
+    { key: "chamber", color: "#F87171" },
   ];
   series.forEach((sr) => {
     ctx.strokeStyle = sr.color;
@@ -492,8 +586,8 @@ function drawTempChart() {
     let started = false;
     hist.forEach((pt, idx) => {
       if (pt[sr.key] == null) return;
-      const x = 36 + (idx / Math.max(1, hist.length - 1)) * (w - 46);
-      const y = h - 18 - (Math.min(300, Math.max(0, pt[sr.key])) / 300) * (h - 30);
+      const x = padL + (idx / Math.max(1, hist.length - 1)) * plotW;
+      const y = padT + plotH - (Math.min(maxVal, Math.max(0, pt[sr.key])) / maxVal) * plotH;
       if (!started) {
         ctx.moveTo(x, y);
         started = true;
@@ -515,6 +609,8 @@ async function refreshCamera(prefix) {
     empty.style.display = "flex";
     return;
   }
+  if (STATE.camInFlight) return;
+  STATE.camInFlight = true;
   const srcSel = document.getElementById("ovCamSource");
   const src = srcSel ? srcSel.value : "";
   const url = `/api/printers/${encodeURIComponent(p.id)}/camera/snapshot?source=${encodeURIComponent(src)}&t=${Date.now()}`;
@@ -531,6 +627,8 @@ async function refreshCamera(prefix) {
   } catch {
     img.style.display = "none";
     empty.style.display = "flex";
+  } finally {
+    STATE.camInFlight = false;
   }
 }
 
@@ -652,9 +750,15 @@ function selectProfilePreset(name) {
 }
 
 function onProfileSlider() {
-  document.getElementById("valSpeed").textContent = `${document.getElementById("slSpeed").value}%`;
-  document.getElementById("valFlow").textContent = `${document.getElementById("slFlow").value}%`;
-  document.getElementById("valAccel").textContent = `${document.getElementById("slAccel").value} mm/s²`;
+  const sp = document.getElementById("slSpeed");
+  const fl = document.getElementById("slFlow");
+  const ac = document.getElementById("slAccel");
+  document.getElementById("valSpeed").textContent = `${sp.value} %`;
+  document.getElementById("valFlow").textContent = `${fl.value} %`;
+  document.getElementById("valAccel").textContent = `${ac.value} mm/s²`;
+  updateSliderTrack(sp);
+  updateSliderTrack(fl);
+  updateSliderTrack(ac);
 }
 
 async function previewProfile() {
@@ -876,6 +980,7 @@ async function loadLiveToolpath() {
     if (STATE.tpManualLayer === null) {
       sl.value = String((res.active_layer_idx || 0) + 1);
     }
+    updateSliderTrack(sl);
     document.getElementById("tpReason").textContent =
       `Verified SHA-256 ${res.toolpath.sha256.slice(0, 12)} · ${res.toolpath.total_moves} moves · Drag to orbit, Shift+drag to pan, Scroll to zoom.`;
     updateToolpathLabels();
@@ -896,7 +1001,9 @@ function syncToolpathToLive() {
     STATE.toolpath.file_position = rt.file_position || 0;
     STATE.toolpath.nozzle_xyz = rt.xyz;
     STATE.toolpath.excluded_objects = rt.excluded_objects || [];
-    document.getElementById("tpLayerSlider").value = String(idx + 1);
+    const sl = document.getElementById("tpLayerSlider");
+    sl.value = String(idx + 1);
+    updateSliderTrack(sl);
   }
   updateToolpathLabels();
   renderToolpathCanvas();
@@ -904,6 +1011,7 @@ function syncToolpathToLive() {
 
 function onToolpathScrub(val) {
   STATE.tpManualLayer = Math.max(0, Number(val) - 1);
+  updateSliderTrack(document.getElementById("tpLayerSlider"));
   updateToolpathLabels();
   renderToolpathCanvas();
 }
@@ -914,7 +1022,9 @@ function stepToolpathLayer(delta) {
   const cur = STATE.tpManualLayer !== null ? STATE.tpManualLayer : STATE.toolpath.active_layer_idx || 0;
   const next = Math.max(0, Math.min(maxL - 1, cur + delta));
   STATE.tpManualLayer = next;
-  document.getElementById("tpLayerSlider").value = String(next + 1);
+  const sl = document.getElementById("tpLayerSlider");
+  sl.value = String(next + 1);
+  updateSliderTrack(sl);
   updateToolpathLabels();
   renderToolpathCanvas();
 }
@@ -927,7 +1037,8 @@ function returnToLiveSync() {
 
 function toggleToolpathPlay() {
   STATE.tpPlaying = !STATE.tpPlaying;
-  document.getElementById("tpPlayBtn").textContent = STATE.tpPlaying ? "Stop" : "Play";
+  const lbl = document.getElementById("tpPlayLbl");
+  if (lbl) lbl.textContent = STATE.tpPlaying ? "Stop" : "Play";
   if (STATE.tpPlaying) {
     STATE.tpPlayTimer = setInterval(() => {
       if (!STATE.toolpath || !STATE.toolpath.available) return;
@@ -935,7 +1046,9 @@ function toggleToolpathPlay() {
       const cur = STATE.tpManualLayer !== null ? STATE.tpManualLayer : 0;
       const next = (cur + 1) % maxL;
       STATE.tpManualLayer = next;
-      document.getElementById("tpLayerSlider").value = String(next + 1);
+      const sl = document.getElementById("tpLayerSlider");
+      sl.value = String(next + 1);
+      updateSliderTrack(sl);
       updateToolpathLabels();
       renderToolpathCanvas();
     }, 350);
@@ -972,9 +1085,9 @@ function renderToolpathObjects() {
   box.innerHTML = objs
     .map((name) => {
       const isEx = excl.includes(name);
-      return `<div class="row-between" style="padding:4px 0;border-bottom:1px solid var(--border)">
-        <span>${esc(name)} ${isEx ? '<span class="pill danger">Excluded</span>' : ""}</span>
-        <button class="btn sm" ${!hasCap || isEx ? "disabled" : ""} onclick="openExcludeObjectModal('${esc(name)}')">Exclude</button>
+      return `<div class="clean-row">
+        <div class="clean-row-title">${esc(name)} ${isEx ? '<span class="pill danger">Excluded</span>' : ""}</div>
+        <button class="btn sm" ${!hasCap || isEx ? "disabled" : ""} onclick="openExcludeObjectModal(${jsArg(name)})">Exclude</button>
       </div>`;
     })
     .join("");
@@ -1116,7 +1229,8 @@ async function loadSettings() {
   const s = await api("/api/settings");
   STATE.settings = s;
   document.documentElement.setAttribute("data-theme", s.theme || "dark");
-  document.getElementById("themeToggleBtn").textContent = (s.theme || "dark") === "dark" ? "Light mode" : "Dark mode";
+  const tb = document.getElementById("themeToggleBtn");
+  if (tb) tb.textContent = (s.theme || "dark") === "dark" ? "Light" : "Dark";
   document.getElementById("setAiEnabled").checked = !!s.ai_enabled;
   document.getElementById("setAiAutoPause").checked = !!s.ai_auto_pause;
   document.getElementById("setAiConfirmPause").checked = s.ai_confirm_before_pause !== false;
@@ -1128,14 +1242,25 @@ async function loadSettings() {
   document.getElementById("setTlMode").value = s.timelapse_mode || "layer";
   document.getElementById("setTlInterval").value = s.timelapse_interval_s ?? 15;
   document.getElementById("setTlDir").value = s.timelapse_dir || "";
-  document.getElementById("setCurrency").value = s.currency || "USD";
-  document.getElementById("setKwhRate").value = s.kwh_rate ?? 0.15;
-  document.getElementById("setWatts").value = s.estimated_printer_watts ?? 180;
 
-  document.getElementById("navAiBadge").textContent = s.ai_enabled ? "On" : "Off";
-  document.getElementById("ovCamBadge").textContent = s.ai_enabled ? "AI monitoring active (local)" : "AI monitoring off";
-  document.getElementById("ovTimelapseBtn").textContent = `Timelapse: ${s.timelapse_enabled ? "On" : "Off"}`;
-  document.getElementById("ovAiSummary").textContent = s.ai_enabled ? "Active (local CV) >" : "Disabled (alert-only default) >";
+  const dot = document.getElementById("ovCamBadgeDot");
+  const txt = document.getElementById("ovCamBadgeTxt");
+  if (dot) dot.className = s.ai_enabled ? "dot ok" : "dot muted";
+  if (txt) txt.textContent = s.ai_enabled ? "AI monitoring on" : "AI monitoring off";
+  const tpBadge = document.getElementById("tpCamBadge");
+  if (tpBadge) tpBadge.innerHTML = `<span class="dot ${s.ai_enabled ? "ok" : "muted"}"></span><span>${s.ai_enabled ? "AI monitoring on" : "AI monitoring off"}</span>`;
+
+  const tlText = s.timelapse_enabled ? "Timelapse on" : "Timelapse off";
+  const ovTl = document.getElementById("ovTimelapseLbl");
+  if (ovTl) ovTl.textContent = tlText;
+  const tpTl = document.getElementById("tpTimelapseLbl");
+  if (tpTl) tpTl.textContent = tlText;
+  document.getElementById("ovAiSummary").textContent = s.ai_enabled ? "Active · No issues detected" : "Disabled (alert-only default)";
+
+  const tar = document.getElementById("anTariffLbl");
+  const wat = document.getElementById("anWattsLbl");
+  if (tar) tar.textContent = `${s.currency || "USD"} ${Number(s.kwh_rate ?? 0.15).toFixed(2)}`;
+  if (wat) wat.textContent = String(Math.round(Number(s.estimated_printer_watts ?? 180)));
 }
 
 async function saveAiSettings() {
@@ -1179,7 +1304,11 @@ async function runAiLiveCheck() {
   if (!p) return showToast("Select a printer first.");
   try {
     const res = await api(`/api/printers/${encodeURIComponent(p.id)}/ai/check`, { method: "POST", body: "{}" });
-    document.getElementById("aiStatusBadge").textContent = `${res.label} (${Math.round((res.confidence || 0) * 100)}%)`;
+    const badge = document.getElementById("aiStatusBadge");
+    if (badge) {
+      const cls = res.triggered ? "danger" : res.status === "ok" ? "ok" : "muted";
+      badge.innerHTML = `<span class="dot ${cls}"></span><span>${esc(res.label)} (${Math.round((res.confidence || 0) * 100)}%)</span>`;
+    }
     showToast(`Frame check: ${res.label} (${res.status})`);
     await loadAiEvents();
   } catch (e) {
@@ -1189,28 +1318,36 @@ async function runAiLiveCheck() {
 
 async function loadAiEvents() {
   const p = selectedPrinter();
-  const tbody = document.getElementById("aiEventsBody");
+  const box = document.getElementById("aiEventsList");
+  if (!box) return;
   if (!p) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">Select a printer.</td></tr>`;
+    box.innerHTML = `<div class="muted">Select a printer to view monitoring events.</div>`;
     return;
   }
   const data = await api(`/api/printers/${encodeURIComponent(p.id)}/ai/events`);
   const evs = data.events || [];
   STATE.alerts = evs.filter((e) => !e.acknowledged);
-  document.getElementById("alertsCount").textContent = String(STATE.alerts.length);
+  const badge = document.getElementById("alertsCount");
+  if (badge) {
+    badge.textContent = String(STATE.alerts.length);
+    badge.classList.toggle("has-alerts", STATE.alerts.length > 0);
+  }
+  if (STATE.alerts.length > 0) {
+    document.getElementById("ovAiSummary").textContent = `${STATE.alerts.length} unacknowledged alert(s)`;
+  }
   if (!evs.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">No monitoring events recorded.</td></tr>`;
+    box.innerHTML = `<div class="muted">No monitoring events recorded.</div>`;
     return;
   }
-  tbody.innerHTML = evs
+  box.innerHTML = evs
     .map(
-      (e) => `<tr>
-      <td class="mono">${esc(e.timestamp.replace("T", " ").slice(0, 19))}</td>
-      <td>${esc(e.label)}</td>
-      <td class="mono">${Math.round(e.confidence * 100)}%</td>
-      <td>${esc(e.action_taken)}</td>
-      <td>${e.acknowledged ? '<span class="muted">Ack</span>' : `<button class="btn sm" onclick="ackAiEvent('${esc(e.id)}')">Dismiss</button>`}</td>
-    </tr>`
+      (e) => `<div class="clean-row">
+      <div>
+        <div class="clean-row-title">${esc(e.timestamp.slice(11, 16))} &nbsp; ${esc(e.label)}</div>
+        <div class="clean-row-sub">Confidence ${Math.round(e.confidence * 100)}% · ${esc(e.action_taken)}</div>
+      </div>
+      <div>${e.acknowledged ? '<span class="muted">Ack</span>' : `<button class="btn sm" onclick="ackAiEvent(${jsArg(e.id)})">Dismiss</button>`}</div>
+    </div>`
     )
     .join("");
 }
@@ -1257,27 +1394,21 @@ async function encodeTimelapse(slug) {
 function renderPrintersTable() {
   const tbody = document.getElementById("printersTableBody");
   if (!STATE.printers.length) {
-    tbody.innerHTML = `<tr><td colspan="7" class="muted">No printers configured yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="muted">No printers configured yet.</td></tr>`;
     return;
   }
   tbody.innerHTML = STATE.printers
     .map((p) => {
       const rt = p.runtime || {};
-      const caps = rt.capabilities || {};
-      const capTags = [
-        caps.has_camera ? "Cam" : null,
-        caps.has_exclude_object ? "ExclObj" : null,
-        caps.has_power_control ? "Power" : null,
-        caps.has_history_api ? "Hist" : null,
-      ].filter(Boolean).join(", ") || "Basic";
+      const stTxt = !rt.connected ? "Offline" : rt.print_state === "standby" ? "Ready" : rt.print_state || "Ready";
+      const isSel = p.id === STATE.selectedId;
       return `<tr>
-        <td><strong>${esc(p.name)}</strong></td>
-        <td class="mono">${esc(p.host)}:${esc(p.port)}</td>
-        <td><span class="pill ${rt.connected ? "ok" : "danger"}">${esc(rt.connected ? rt.print_state : "Offline")}</span></td>
+        <td><strong>${esc(p.name)}</strong><div class="card-sub">${esc(p.host)}:${esc(p.port)}</div></td>
+        <td>${esc(stTxt)}</td>
         <td>${esc(rt.filename || "—")}</td>
-        <td class="mono">${rt.connected && rt.progress ? Math.round(rt.progress * 100) + "%" : "—"}</td>
-        <td class="muted">${esc(capTags)}</td>
-        <td><button class="btn sm" onclick="selectPrinter('${esc(p.id)}');switchSection('overview')">Open</button></td>
+        <td>${rt.connected && rt.progress ? Math.round(rt.progress * 100) + "%" : "—"}</td>
+        <td>${rt.connected && rt.remaining_s ? fmtDur(rt.remaining_s) : "—"}</td>
+        <td style="text-align:right"><button class="btn sm" onclick="selectPrinter(${jsArg(p.id)});switchSection('overview')">${isSel ? "Open" : "Details"}</button></td>
       </tr>`;
     })
     .join("");
@@ -1287,7 +1418,9 @@ async function discoverTailscalePrinters() {
   try {
     const res = await api("/api/printers/discover-tailscale", { method: "POST", body: "{}" });
     const list = res.discovered || [];
-    if (!list.length) return showToast("No Tailscale Moonraker printers discovered on this device.");
+    if (!list.length) {
+      return showToast(res.error ? `Tailscale: ${res.error}` : "No Tailscale Moonraker printers discovered on this device.");
+    }
     showToast(`Found ${list.length} Tailscale printer(s)`);
     openModal(
       "Discovered Tailscale printers",
@@ -1295,7 +1428,7 @@ async function discoverTailscalePrinters() {
         .map(
           (d) => `<div class="row-between" style="padding:6px 0;border-bottom:1px solid var(--border)">
           <span><strong>${esc(d.hostname || d.name || "QIDI Printer")}</strong> (${esc(d.ip)})</span>
-          <button class="btn sm primary" onclick="quickAddTailscale('${esc(d.hostname || "QIDI Q2")}','${esc(d.ip)}')">Add</button>
+          <button class="btn sm primary" onclick="quickAddTailscale(${jsArg(d.hostname || "QIDI Q2")},${jsArg(d.ip)})">Add</button>
         </div>`
         )
         .join("")
@@ -1316,8 +1449,9 @@ async function loadQueue() {
   const p = selectedPrinter();
   const data = await api(p ? `/api/queue?printer_id=${encodeURIComponent(p.id)}` : "/api/queue");
   const items = data.items || [];
-  document.getElementById("navQueueBadge").textContent = String(items.length);
-  document.getElementById("ovQueueSummary").textContent = items.length ? `${items[0].filename} (${items[0].status}) >` : "Queue empty >";
+  document.getElementById("ovQueueSummary").textContent = items.length ? `${items[0].filename} · ${items[0].status}` : "Queue empty";
+  const autoQ = document.getElementById("autoSchedQueueSub");
+  if (autoQ) autoQ.textContent = `${items.length} queued job${items.length === 1 ? "" : "s"}`;
   renderPrintersTable();
 
   const tbody = document.getElementById("queueTableBody");
@@ -1327,24 +1461,24 @@ async function loadQueue() {
   }
   tbody.innerHTML = items
     .map(
-      (q, idx) => `<tr draggable="true" ondragstart="STATE.dragQueueId='${esc(q.id)}'" ondragover="event.preventDefault()" ondrop="dropQueueRow('${esc(q.id)}')">
-      <td><strong>${esc(q.filename)}</strong><div class="card-sub">${esc(q.last_error || "")}</div></td>
-      <td class="mono">${esc(q.material || "—")} · ${q.nozzle_mm}mm</td>
+      (q, idx) => `<tr draggable="true" ondragstart="STATE.dragQueueId=${jsArg(q.id)}" ondragover="event.preventDefault()" ondrop="dropQueueRow(${jsArg(q.id)})">
+      <td><span class="muted" style="margin-right:8px;cursor:grab">⋮⋮</span><strong>${esc(q.filename)}</strong><div class="card-sub">${esc(q.last_error || "")}</div></td>
+      <td>${esc(q.material || "—")} · ${q.nozzle_mm}mm</td>
       <td><span class="pill ${q.status === "dispatched" ? "ok" : q.status === "expired" || q.status === "offline_blocked" ? "danger" : ""}">${esc(q.status)}</span></td>
-      <td class="mono">${esc(q.schedule_type === "local_scheduled" ? `${q.scheduled_at_iso} (${q.timezone})` : q.schedule_type)}</td>
       <td>
-        <label style="font-size:11px;display:block"><input type="checkbox" ${q.bed_clear_confirmed ? "checked" : ""} onchange="updateQueueConfirm('${esc(q.id)}','bed_clear_confirmed',this.checked)" /> Bed clear</label>
-        <label style="font-size:11px;display:block"><input type="checkbox" ${q.readiness_confirmed ? "checked" : ""} onchange="updateQueueConfirm('${esc(q.id)}','readiness_confirmed',this.checked)" /> Ready</label>
+        <label style="font-size:11.5px;display:block"><input type="checkbox" ${q.bed_clear_confirmed ? "checked" : ""} onchange="updateQueueConfirm(${jsArg(q.id)},'bed_clear_confirmed',this.checked)" /> Bed clear</label>
+        <label style="font-size:11.5px;display:block"><input type="checkbox" ${q.readiness_confirmed ? "checked" : ""} onchange="updateQueueConfirm(${jsArg(q.id)},'readiness_confirmed',this.checked)" /> Ready</label>
       </td>
+      <td><span class="card-sub">${esc(q.schedule_type === "local_scheduled" ? q.scheduled_at_iso.slice(0, 16).replace("T", " ") : "Next")}</span></td>
       <td>
-        <button class="btn sm" ${idx === 0 ? "disabled" : ""} onclick="moveQueueItem('${esc(q.id)}',-1)" title="Move up">↑</button>
-        <button class="btn sm" ${idx === items.length - 1 ? "disabled" : ""} onclick="moveQueueItem('${esc(q.id)}',1)" title="Move down">↓</button>
+        <button class="btn sm icon-sq" ${idx === 0 ? "disabled" : ""} onclick="moveQueueItem(${jsArg(q.id)},-1)" title="Move up">↑</button>
+        <button class="btn sm icon-sq" ${idx === items.length - 1 ? "disabled" : ""} onclick="moveQueueItem(${jsArg(q.id)},1)" title="Move down">↓</button>
       </td>
-      <td>
-        <div class="row" style="gap:4px">
-          <button class="btn sm primary" onclick="dispatchQueueItem('${esc(q.id)}')">Start</button>
-          <button class="btn sm" onclick="toggleHoldQueue('${esc(q.id)}','${esc(q.status)}')">${q.status === "held" ? "Unhold" : "Hold"}</button>
-          <button class="btn sm danger" onclick="deleteQueueItem('${esc(q.id)}')">Remove</button>
+      <td style="text-align:right">
+        <div class="row" style="gap:4px;justify-content:flex-end">
+          <button class="btn sm primary" onclick="dispatchQueueItem(${jsArg(q.id)})">Start</button>
+          <button class="btn sm" onclick="toggleHoldQueue(${jsArg(q.id)},${jsArg(q.status)})">${q.status === "held" ? "Unhold" : "Hold"}</button>
+          <button class="btn sm danger" onclick="deleteQueueItem(${jsArg(q.id)})">Del</button>
         </div>
       </td>
     </tr>`
@@ -1463,36 +1597,36 @@ async function dispatchQueueItem(id) {
 
 async function loadPrinterFiles() {
   const p = selectedPrinter();
-  const tbody = document.getElementById("storageTableBody");
+  const box = document.getElementById("storageList");
+  if (!box) return;
   if (!p) {
-    tbody.innerHTML = `<tr><td colspan="4" class="muted">Select a printer to browse storage.</td></tr>`;
+    box.innerHTML = `<div class="muted">Select a printer to browse storage.</div>`;
     return;
   }
   try {
     const data = await api(`/api/printers/${encodeURIComponent(p.id)}/files`);
     const files = data.files || [];
     if (!files.length) {
-      tbody.innerHTML = `<tr><td colspan="4" class="muted">No .gcode files found in printer storage.</td></tr>`;
+      box.innerHTML = `<div class="muted">No .gcode files found in printer storage.</div>`;
       return;
     }
-    tbody.innerHTML = files
+    box.innerHTML = files
       .map(
-        (f) => `<tr>
-        <td><strong>${esc(f.path)}</strong></td>
-        <td class="mono">${fmtBytes(f.size)}</td>
-        <td class="mono muted">${f.modified ? new Date(f.modified * 1000).toLocaleString() : "—"}</td>
-        <td>
-          <div class="row" style="gap:4px">
-            <button class="btn sm" onclick="openAddQueueModal('${esc(f.path)}')">Queue</button>
-            <a class="btn sm" href="/api/printers/${encodeURIComponent(p.id)}/files/download?filename=${encodeURIComponent(f.path)}" download>Download</a>
-            <button class="btn sm danger" onclick="confirmDeleteFile('${esc(f.path)}')">Delete</button>
-          </div>
-        </td>
-      </tr>`
+        (f) => `<div class="clean-row">
+        <div>
+          <div class="clean-row-title">${esc(f.path)}</div>
+          <div class="clean-row-sub">${fmtBytes(f.size)}${f.modified ? " · " + new Date(f.modified * 1000).toLocaleDateString() : ""}</div>
+        </div>
+        <div class="row" style="gap:6px">
+          <button class="btn sm" onclick="openAddQueueModal(${jsArg(f.path)})">Queue a copy</button>
+          <a class="btn sm" href="/api/printers/${encodeURIComponent(p.id)}/files/download?filename=${encodeURIComponent(f.path)}" download>Download</a>
+          <button class="btn sm danger" onclick="confirmDeleteFile(${jsArg(f.path)})">Delete</button>
+        </div>
+      </div>`
       )
       .join("");
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="4" class="muted">Storage unavailable: ${esc(e.message)}</td></tr>`;
+    box.innerHTML = `<div class="muted">Storage unavailable: ${esc(e.message)}</div>`;
   }
 }
 
@@ -1501,14 +1635,20 @@ async function uploadSelectedFile(input) {
   const file = input.files && input.files[0];
   input.value = "";
   if (!p || !file) return;
-  const buf = await file.arrayBuffer();
-  const bytes = new Uint8Array(buf);
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   try {
+    const contentBase64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || "");
+        const comma = res.indexOf(",");
+        resolve(comma >= 0 ? res.slice(comma + 1) : res);
+      };
+      reader.onerror = () => reject(new Error("Failed to read local file"));
+      reader.readAsDataURL(file);
+    });
     await api(`/api/printers/${encodeURIComponent(p.id)}/files/upload`, {
       method: "POST",
-      body: JSON.stringify({ filename: file.name, content_base64: btoa(bin) }),
+      body: JSON.stringify({ filename: file.name, content_base64: contentBase64 }),
     });
     showToast(`Uploaded ${file.name}`);
     await loadPrinterFiles();
@@ -1524,7 +1664,7 @@ function confirmDeleteFile(filename) {
     `<div class="banner-warn">Delete <strong>${esc(filename)}</strong> from <strong>${esc(p.name)}</strong> storage?</div>
      <div class="row" style="justify-content:flex-end">
        <button class="btn" onclick="closeModal()">Cancel</button>
-       <button class="btn danger" onclick="doDeleteFile('${esc(filename)}')">Confirm delete</button>
+       <button class="btn danger" onclick="doDeleteFile(${jsArg(filename)})">Confirm delete</button>
      </div>`
   );
 }
@@ -1551,52 +1691,62 @@ async function loadAnalytics() {
   const data = await api(`/api/history/summary?${qs}`);
 
   document.getElementById("anSuccess").textContent = data.success_rate_pct != null ? `${data.success_rate_pct}%` : "—";
-  document.getElementById("anSuccessDenom").textContent = `${data.completed} completed / ${data.completed + data.failed} decided`;
+  document.getElementById("anSuccessDenom").textContent = `${data.completed} completed · ${data.failed} failed`;
   document.getElementById("anTime").textContent = fmtDur(data.total_duration_s);
-  document.getElementById("anEnergy").textContent = data.total_energy_kwh != null ? `${data.total_energy_kwh} kWh` : "Unavailable";
+  document.getElementById("anEnergy").textContent = data.total_energy_kwh != null ? `${data.total_energy_kwh} kWh` : "—";
   document.getElementById("anCost").textContent = data.total_cost != null ? `${data.currency} ${data.total_cost.toFixed(2)}` : "—";
   document.getElementById("anFil").textContent = data.total_filament_g != null ? `${(data.total_filament_g / 1000).toFixed(2)} kg` : "—";
   document.getElementById("anJobCount").textContent = `${data.job_count} jobs`;
+  const tar = document.getElementById("anTariffLbl");
+  const wat = document.getElementById("anWattsLbl");
+  if (tar) tar.textContent = `${data.currency || "USD"} ${Number(data.kwh_rate ?? 0.15).toFixed(2)}`;
+  if (wat) wat.textContent = String(Math.round(Number(data.estimated_printer_watts ?? 180)));
 
   drawEnergyChart(data.daily_energy || []);
 
-  // Spools
+  // Spools (exact Material & electricity spool progress bars)
   const spEl = document.getElementById("spoolsList");
   const spools = data.spools || [];
+  STATE.spoolMap = {};
+  spools.forEach((s) => (STATE.spoolMap[s.id] = s));
   spEl.innerHTML = spools.length
     ? spools
-        .map(
-          (s) => `<div class="row-between" style="padding:6px 0;border-bottom:1px solid var(--border)">
-          <div><strong>${esc(s.name)}</strong> (${esc(s.material)}) ${s.low_warning ? '<span class="pill warn">Low spool</span>' : ""}
-            <div class="card-sub mono">${Math.round(s.remaining_weight_g)} g / ${Math.round(s.initial_weight_g)} g · ${esc(s.currency)} ${s.cost_per_kg}/kg</div>
+        .map((s) => {
+          const pct = s.initial_weight_g > 0 ? Math.min(100, Math.max(0, (s.remaining_weight_g / s.initial_weight_g) * 100)) : 0;
+          return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
+          <div class="row-between">
+            <div><div class="clean-row-title">${esc(s.material)} · ${esc(s.name)} ${s.low_warning ? '<span class="pill warn">Low</span>' : ""}</div><div class="clean-row-sub">Estimated spool balance</div></div>
+            <div class="row" style="gap:6px">
+              <span class="mono">${Math.round(s.remaining_weight_g)} g / ${Math.round(s.initial_weight_g)} g</span>
+              <button class="btn sm" onclick="openSpoolModal(STATE.spoolMap[${jsArg(s.id)}])">Edit</button>
+              <button class="btn sm danger" onclick="deleteSpool(${jsArg(s.id)})">Del</button>
+            </div>
           </div>
-          <div class="row" style="gap:4px">
-            <button class="btn sm" onclick='openSpoolModal(${JSON.stringify(s)})'>Edit</button>
-            <button class="btn sm danger" onclick="deleteSpool('${esc(s.id)}')">Del</button>
-          </div>
-        </div>`
-        )
+          <div class="maint-track" style="margin-top:8px"><div class="maint-fill" style="width:${pct}%"></div></div>
+        </div>`;
+        })
         .join("")
-    : `<div class="muted">No spools tracked yet.</div>`;
+    : `<div class="clean-row"><div class="muted">No spools tracked yet. Click + Add spool to track filament balances.</div></div>`;
 
-  // History table
+  // History table (6 columns matching Analytics.png)
   const tbody = document.getElementById("historyTableBody");
   const jobs = data.jobs || [];
+  STATE.jobMap = {};
+  jobs.forEach((j) => (STATE.jobMap[j.id] = j));
   tbody.innerHTML = jobs.length
     ? jobs
         .map(
           (j) => `<tr>
-          <td><strong>${esc(j.filename)}</strong><div class="card-sub mono">${esc((j.started_at || "").slice(0, 16).replace("T", " "))}</div></td>
-          <td><span class="pill ${j.result === "completed" ? "ok" : j.result === "failed" ? "danger" : ""}">${esc(j.result)}</span></td>
-          <td class="mono">${fmtDur(j.duration_s)}</td>
-          <td class="mono">${j.filament_used_g != null ? `${j.filament_used_g} g (${j.filament_source})` : "Unknown"}</td>
-          <td class="mono">${j.energy_kwh != null ? `${j.energy_kwh} kWh (${j.energy_source})` : "Unavailable"}</td>
-          <td class="mono">${j.cost_total != null ? `${j.currency} ${Number(j.cost_total).toFixed(2)}` : "—"}</td>
-          <td><button class="btn sm" onclick='showJobDetail(${JSON.stringify(j)})'>Details</button></td>
+          <td><strong>${esc(j.filename)}</strong><div class="card-sub">${esc((j.started_at || "").slice(0, 16).replace("T", " "))}</div></td>
+          <td><span class="${j.result === "completed" ? "text-ok" : j.result === "failed" ? "text-danger" : "muted"}">${esc(j.result.charAt(0).toUpperCase() + j.result.slice(1))}</span></td>
+          <td>${fmtDur(j.duration_s)}</td>
+          <td>${esc(j.material || "—")}${j.filament_used_g != null ? ` · ${j.filament_used_g} g` : ""}</td>
+          <td>${j.energy_kwh != null ? `${j.energy_kwh} kWh` : "—"}</td>
+          <td style="text-align:right"><button class="btn sm" onclick="showJobDetail(STATE.jobMap[${jsArg(j.id)}])">Settings</button></td>
         </tr>`
         )
         .join("")
-    : `<tr><td colspan="7" class="muted">No print history recorded yet.</td></tr>`;
+    : `<tr><td colspan="6" class="muted">No print history recorded yet.</td></tr>`;
 }
 
 function drawEnergyChart(days) {
@@ -1604,27 +1754,32 @@ function drawEnergyChart(days) {
   if (!cv) return;
   const ctx = cv.getContext("2d");
   const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
   const style = getComputedStyle(document.documentElement);
-  ctx.fillStyle = style.getPropertyValue("--bg").trim() || "#151619";
-  ctx.fillRect(0, 0, W, H);
   if (!days.length) return;
   const maxV = Math.max(0.5, ...days.map((d) => d.kwh || 0));
-  const barW = Math.floor((W - 40) / days.length) - 12;
-  ctx.font = "11px Consolas, monospace";
+  const gap = 14;
+  const padX = 16;
+  const barW = Math.floor((W - padX * 2 - gap * (days.length - 1)) / days.length);
+  const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  ctx.font = "11.5px Segoe UI, sans-serif";
   ctx.textAlign = "center";
   days.forEach((d, i) => {
-    const x = 24 + i * (barW + 12);
-    const bh = Math.round(((d.kwh || 0) / maxV) * (H - 46));
-    const y = H - 24 - bh;
-    ctx.fillStyle = style.getPropertyValue("--primary").trim() || "#D1D5DB";
-    ctx.fillRect(x, y, barW, Math.max(2, bh));
-    ctx.fillStyle = style.getPropertyValue("--muted").trim() || "#9CA3AF";
-    ctx.fillText(d.date.slice(5), x + barW / 2, H - 8);
-    ctx.fillText(String(d.kwh), x + barW / 2, Math.max(12, y - 4));
+    const x = padX + i * (barW + gap);
+    const bh = Math.round(((d.kwh || 0) / maxV) * (H - 52));
+    const y = H - 26 - Math.max(3, bh);
+    ctx.fillStyle = style.getPropertyValue("--bar-fill").trim() || "#9CA3AF";
+    ctx.fillRect(x, y, barW, Math.max(3, bh));
+    ctx.fillStyle = style.getPropertyValue("--muted").trim() || "#8E95A2";
+    const dt = new Date(d.date + "T12:00:00Z");
+    const dayLbl = isNaN(dt.getTime()) ? d.date.slice(5) : dayNames[dt.getUTCDay()];
+    ctx.fillText(dayLbl, x + barW / 2, H - 8);
+    ctx.fillText(String(d.kwh), x + barW / 2, Math.max(14, y - 6));
   });
 }
 
 function showJobDetail(j) {
+  if (!j) return;
   openModal(
     `Job details — ${j.filename}`,
     `<pre class="console-box" style="height:260px">${esc(JSON.stringify(j, null, 2))}</pre>`
@@ -1643,6 +1798,24 @@ async function syncMoonrakerHistory() {
   }
 }
 
+function openCostSettingsModal() {
+  const s = STATE.settings || {};
+  openModal(
+    "Edit electricity & cost estimates",
+    `<div class="col">
+       <div class="row">
+         <div class="field"><label>Currency</label><input id="setCurrency" type="text" value="${esc(s.currency || "USD")}" /></div>
+         <div class="field"><label>Electricity rate (per kWh)</label><input id="setKwhRate" type="number" step="0.01" value="${s.kwh_rate ?? 0.15}" /></div>
+         <div class="field"><label>Estimated printer watts</label><input id="setWatts" type="number" step="10" value="${s.estimated_printer_watts ?? 180}" /></div>
+       </div>
+       <div class="row" style="justify-content:flex-end;margin-top:8px">
+         <button class="btn" onclick="closeModal()">Cancel</button>
+         <button class="btn primary" onclick="saveCostSettings()">Save estimates</button>
+       </div>
+     </div>`
+  );
+}
+
 async function saveCostSettings() {
   await api("/api/settings", {
     method: "POST",
@@ -1652,6 +1825,8 @@ async function saveCostSettings() {
       estimated_printer_watts: Number(document.getElementById("setWatts").value || 180),
     }),
   });
+  closeModal();
+  await loadSettings();
   await loadAnalytics();
   showToast("Tariff & power estimate updated");
 }
@@ -1718,31 +1893,26 @@ async function loadMaintenance() {
   document.getElementById("mtCompCount").textContent = String(comps.length);
   document.getElementById("mtDueCount").textContent = String(dueCount);
   document.getElementById("mtLogCount").textContent = String(logs.length);
-  document.getElementById("navMaintBadge").textContent = String(dueCount);
 
   const el = document.getElementById("maintComponentsList");
   el.innerHTML = comps.length
     ? comps
         .map(
-          (c) => `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
-          <div class="row-between">
-            <div>
-              <strong>${esc(c.name)}</strong> <span class="pill">${esc(c.category)}</span> <span class="pill">${esc(c.hours_source)}</span>
-              ${c.due ? '<span class="pill warn">Due</span>' : ""}
-              ${c.snoozed ? '<span class="pill">Snoozed</span>' : ""}
-              <div class="card-sub mono">${Number(c.hours_used).toFixed(1)} h / ${Number(c.interval_hours).toFixed(0)} h interval · Lifetime: ${Number(c.lifetime_hours).toFixed(1)} h</div>
-            </div>
-            <div class="row" style="gap:4px">
-              <button class="btn sm" onclick="logMaintenance('${esc(c.id)}','inspection',false)">Log check</button>
-              <button class="btn sm" onclick="snoozeMaintenance('${esc(c.id)}')">Snooze 7d</button>
-              <button class="btn sm danger" onclick="confirmResetMaint('${esc(c.id)}','${esc(c.name)}')">Reset counter</button>
-            </div>
+          (c) => `<div class="maint-row">
+          <div>
+            <div class="clean-row-title">${esc(c.name)} ${c.due ? '<span class="pill warn">Due</span>' : c.snoozed ? '<span class="pill">Snoozed</span>' : ""}</div>
+            <div class="clean-row-sub">${Number(c.hours_used).toFixed(1)} h since last check · ${Number(c.interval_hours).toFixed(0)} h interval</div>
           </div>
-          <div class="prog-bar" style="margin:6px 0 0"><div class="prog-fill" style="width:${Math.min(100, c.usage_pct)}%;background:${c.due ? "var(--warn)" : "var(--primary)"}"></div></div>
+          <div class="maint-track"><div class="maint-fill" style="width:${Math.min(100, c.usage_pct)}%;background:${c.due ? "var(--warn)" : "var(--primary)"}"></div></div>
+          <div class="row" style="gap:6px">
+            <button class="btn sm" onclick="logMaintenance(${jsArg(c.id)},'inspection',false)">Log check</button>
+            <button class="btn sm" onclick="snoozeMaintenance(${jsArg(c.id)})">Snooze</button>
+            <button class="btn sm danger" onclick="confirmResetMaint(${jsArg(c.id)},${jsArg(c.name)})">Reset</button>
+          </div>
         </div>`
         )
         .join("")
-    : `<div class="muted">No maintenance components tracked yet. Add your nozzle, extruder, belts, or rails with your preferred service intervals.</div>`;
+    : `<div class="muted" style="padding:6px 0">No maintenance components tracked yet. Add your nozzle, extruder, belts, or rails with your preferred service intervals.</div>`;
 
   const lb = document.getElementById("maintLogsBody");
   lb.innerHTML = logs.length
@@ -1833,32 +2003,31 @@ async function loadAutomation() {
   const data = await api(`/api/printers/${encodeURIComponent(p.id)}/automation`);
   const c = data.config || {};
   const cr = data.credentials || {};
+  STATE.autoConfig = c;
+  STATE.autoCreds = cr;
   document.getElementById("autoTgEnabled").checked = !!c.telegram_enabled;
-  document.getElementById("autoTgChat").value = c.telegram_chat_id || "";
-  document.getElementById("autoTgState").textContent = cr.has_telegram_token ? "Token stored securely (DPAPI)" : "No token stored";
+  document.getElementById("autoTgState").textContent = cr.has_telegram_token
+    ? `Token stored (DPAPI)${c.telegram_chat_id ? " · Chat " + c.telegram_chat_id : ""}`
+    : "Not configured · Click Credentials";
   document.getElementById("autoDcEnabled").checked = !!c.discord_enabled;
-  document.getElementById("autoDcState").textContent = cr.has_discord_webhook ? "Webhook stored securely (DPAPI)" : "No webhook stored";
+  document.getElementById("autoDcState").textContent = cr.has_discord_webhook ? "Webhook stored (DPAPI)" : "Not configured · Click Credentials";
   document.getElementById("autoEvtComplete").checked = !!c.notify_print_complete;
   document.getElementById("autoEvtFailure").checked = !!c.notify_print_failure;
   document.getElementById("autoEvtSnap").checked = !!c.notify_include_snapshot;
-  document.getElementById("autoEvtMaint").checked = !!c.notify_maintenance;
+  const maintChk = document.getElementById("autoEvtMaint");
+  if (maintChk) maintChk.checked = !!c.notify_maintenance;
   document.getElementById("autoEvtWeekly").checked = !!c.notify_weekly_report;
   document.getElementById("autoCoolEnabled").checked = !!c.post_print_cooling_enabled;
   document.getElementById("autoShutEnabled").checked = !!c.post_print_shutdown_enabled;
-  document.getElementById("autoPowerDev").value = c.shutdown_power_device || "";
-  document.getElementById("autoSafeExt").value = c.shutdown_safe_extruder_c ?? 50;
-  document.getElementById("autoSafeBed").value = c.shutdown_safe_bed_c ?? 45;
-  document.getElementById("autoCountdown").value = c.shutdown_countdown_s ?? 60;
 
   const il = data.shutdown_interlocks || {};
   const cd = data.shutdown_countdown;
   const box = document.getElementById("shutdownInterlockBox");
-  box.className = il.allowed ? "banner-info" : "banner-warn";
   box.textContent = cd
-    ? `Shutdown countdown active (${cd.remaining_s}s remaining on '${cd.power_device}') — Click Cancel to abort.`
+    ? `Countdown active (${cd.remaining_s}s on '${cd.power_device}')`
     : il.allowed
-    ? `All shutdown interlocks satisfied (device: ${il.power_device}).`
-    : `Shutdown blocked: ${(il.reasons || []).join(" · ")}`;
+    ? `Interlocks satisfied (${il.power_device})`
+    : `Blocked: ${(il.reasons || []).slice(0, 2).join(" · ")}`;
 
   const db = document.getElementById("deliveriesBody");
   const deliv = data.deliveries || [];
@@ -1871,32 +2040,86 @@ async function loadAutomation() {
     : `<tr><td colspan="5" class="muted">No deliveries yet.</td></tr>`;
 }
 
+function openCredentialsModal() {
+  const p = selectedPrinter();
+  if (!p) return showToast("Select a printer first.");
+  const c = STATE.autoConfig || {};
+  openModal(
+    "Notification credentials (Windows DPAPI)",
+    `<div class="col">
+       <div class="field"><label>Telegram Bot Token (encrypted via DPAPI)</label><input id="autoTgToken" type="password" placeholder="Leave blank to keep existing" /></div>
+       <div class="field"><label>Telegram Chat ID</label><input id="autoTgChat" type="text" value="${esc(c.telegram_chat_id || "")}" placeholder="e.g. 123456789" /></div>
+       <div class="field"><label>Discord Webhook URL (encrypted via DPAPI)</label><input id="autoDcWebhook" type="password" placeholder="Leave blank to keep existing" /></div>
+       <div class="row" style="justify-content:flex-end;margin-top:8px">
+         <button class="btn" onclick="closeModal()">Cancel</button>
+         <button class="btn primary" onclick="saveAutomation(true)">Save credentials</button>
+       </div>
+     </div>`
+  );
+}
+
+function openShutdownConfigModal() {
+  const p = selectedPrinter();
+  if (!p) return showToast("Select a printer first.");
+  const c = STATE.autoConfig || {};
+  openModal(
+    "Post-print shutdown interlock thresholds",
+    `<div class="col">
+       <div class="field"><label>Moonraker power device name</label><input id="autoPowerDev" type="text" value="${esc(c.shutdown_power_device || "")}" placeholder="e.g. printer_relay" /></div>
+       <div class="row">
+         <div class="field"><label>Safe nozzle (°C)</label><input id="autoSafeExt" type="number" value="${c.shutdown_safe_extruder_c ?? 50}" /></div>
+         <div class="field"><label>Safe bed (°C)</label><input id="autoSafeBed" type="number" value="${c.shutdown_safe_bed_c ?? 45}" /></div>
+         <div class="field"><label>Countdown (s)</label><input id="autoCountdown" type="number" value="${c.shutdown_countdown_s ?? 60}" /></div>
+       </div>
+       <div class="row" style="justify-content:flex-end;margin-top:8px">
+         <button class="btn" onclick="closeModal()">Cancel</button>
+         <button class="btn primary" onclick="saveShutdownConfig()">Save thresholds</button>
+       </div>
+     </div>`
+  );
+}
+
+async function saveShutdownConfig() {
+  const p = selectedPrinter();
+  if (!p) return;
+  await api(`/api/printers/${encodeURIComponent(p.id)}/automation`, {
+    method: "POST",
+    body: JSON.stringify({
+      shutdown_power_device: document.getElementById("autoPowerDev").value.trim(),
+      shutdown_safe_extruder_c: Number(document.getElementById("autoSafeExt").value || 50),
+      shutdown_safe_bed_c: Number(document.getElementById("autoSafeBed").value || 45),
+      shutdown_countdown_s: Number(document.getElementById("autoCountdown").value || 60),
+    }),
+  });
+  closeModal();
+  await loadAutomation();
+  showToast("Shutdown interlock thresholds saved");
+}
+
 async function saveAutomation(includeSecrets = false) {
   const p = selectedPrinter();
   if (!p) return;
+  const c = STATE.autoConfig || {};
   const payload = {
     telegram_enabled: document.getElementById("autoTgEnabled").checked,
-    telegram_chat_id: document.getElementById("autoTgChat").value.trim(),
+    telegram_chat_id: c.telegram_chat_id || "",
     discord_enabled: document.getElementById("autoDcEnabled").checked,
     notify_print_complete: document.getElementById("autoEvtComplete").checked,
     notify_print_failure: document.getElementById("autoEvtFailure").checked,
     notify_include_snapshot: document.getElementById("autoEvtSnap").checked,
-    notify_maintenance: document.getElementById("autoEvtMaint").checked,
+    notify_maintenance: document.getElementById("autoEvtMaint")?.checked ?? !!c.notify_maintenance,
     notify_weekly_report: document.getElementById("autoEvtWeekly").checked,
     post_print_cooling_enabled: document.getElementById("autoCoolEnabled").checked,
     post_print_shutdown_enabled: document.getElementById("autoShutEnabled").checked,
-    shutdown_power_device: document.getElementById("autoPowerDev").value.trim(),
-    shutdown_safe_extruder_c: Number(document.getElementById("autoSafeExt").value || 50),
-    shutdown_safe_bed_c: Number(document.getElementById("autoSafeBed").value || 45),
-    shutdown_countdown_s: Number(document.getElementById("autoCountdown").value || 60),
   };
   if (includeSecrets) {
-    const tk = document.getElementById("autoTgToken").value.trim();
-    const wh = document.getElementById("autoDcWebhook").value.trim();
-    if (tk) payload.telegram_token = tk;
-    if (wh) payload.discord_webhook = wh;
-    document.getElementById("autoTgToken").value = "";
-    document.getElementById("autoDcWebhook").value = "";
+    const tkEl = document.getElementById("autoTgToken");
+    const chEl = document.getElementById("autoTgChat");
+    const whEl = document.getElementById("autoDcWebhook");
+    if (chEl) payload.telegram_chat_id = chEl.value.trim();
+    if (tkEl && tkEl.value.trim()) payload.telegram_token = tkEl.value.trim();
+    if (whEl && whEl.value.trim()) payload.discord_webhook = whEl.value.trim();
+    closeModal();
   }
   await api(`/api/printers/${encodeURIComponent(p.id)}/automation`, { method: "POST", body: JSON.stringify(payload) });
   await loadAutomation();
@@ -1959,31 +2182,33 @@ async function loadMacros() {
     ? `Discovered Klipper macros (${disc.length}): ${disc.slice(0, 20).join(", ")}${disc.length > 20 ? "…" : ""}`
     : "Discovered Klipper macros: none (connect printer to discover)";
 
+  STATE.macroMap = {};
+  custom.forEach((m) => (STATE.macroMap[m.id] = m));
   const row = document.getElementById("macroButtonsRow");
   row.innerHTML = custom.length
     ? custom
         .map(
-          (m) => `<button class="btn" onclick='previewAndRunMacro(${JSON.stringify(m)})'>${m.favorite ? "★ " : ""}${esc(m.name)}</button>`
+          (m) => `<button class="macro-tile-btn" onclick="previewAndRunMacro(STATE.macroMap[${jsArg(m.id)}])">${m.favorite ? "★ " : ""}${esc(m.name)}</button>`
         )
         .join("")
-    : `<span class="muted">Add custom buttons mapped to your printer's Klipper macros.</span>`;
+    : `<div class="muted" style="grid-column:1/-1">Add custom macro buttons mapped to your printer's Klipper macros.</div>`;
 
-  const tb = document.getElementById("macrosConfigBody");
-  tb.innerHTML = custom.length
-    ? custom
-        .map(
-          (m) => `<tr>
-          <td><strong>${esc(m.name)}</strong></td>
-          <td class="mono">${esc(m.gcode_template)}</td>
-          <td>${m.requires_confirm ? "Yes" : "No"}</td>
-          <td>
-            <button class="btn sm" onclick='openMacroModal(${JSON.stringify(m)})'>Edit</button>
-            <button class="btn sm danger" onclick="deleteMacro('${esc(m.id)}')">Remove</button>
-          </td>
-        </tr>`
-        )
-        .join("")
-    : `<tr><td colspan="4" class="muted">No custom macro buttons configured.</td></tr>`;
+  const cfgBox = document.getElementById("macrosConfigList");
+  if (cfgBox) {
+    cfgBox.innerHTML = custom.length
+      ? custom
+          .map(
+            (m) => `<div class="clean-row">
+            <div><div class="clean-row-title">${esc(m.name)}</div><div class="clean-row-sub mono">${esc(m.gcode_template)}</div></div>
+            <div class="row" style="gap:6px">
+              <button class="btn sm" onclick="openMacroModal(STATE.macroMap[${jsArg(m.id)}])">Edit</button>
+              <button class="btn sm danger" onclick="deleteMacro(${jsArg(m.id)})">Remove</button>
+            </div>
+          </div>`
+          )
+          .join("")
+      : `<div class="muted">No custom macro buttons configured.</div>`;
+  }
 }
 
 function openMacroModal(existing = null) {
@@ -2028,6 +2253,7 @@ async function deleteMacro(id) {
 }
 
 function previewAndRunMacro(m) {
+  if (!m) return;
   const p = selectedPrinter();
   const placeholders = [...new Set((m.gcode_template.match(/\{([A-Za-z0-9_]+)\}/g) || []).map((s) => s.slice(1, -1)))];
   const fieldsHtml = placeholders
@@ -2041,14 +2267,16 @@ function previewAndRunMacro(m) {
        ${fieldsHtml}
        <div class="row" style="justify-content:flex-end;margin-top:8px">
          <button class="btn" onclick="closeModal()">Cancel</button>
-         <button class="btn primary" onclick='doExecuteMacro(${JSON.stringify(m)},${JSON.stringify(placeholders)})'>Confirm &amp; execute</button>
+         <button class="btn primary" onclick="doExecuteMacro(STATE.macroMap[${jsArg(m.id)}])">Confirm &amp; execute</button>
        </div>
      </div>`
   );
 }
 
-async function doExecuteMacro(m, placeholders) {
+async function doExecuteMacro(m) {
+  if (!m) return;
   const p = selectedPrinter();
+  const placeholders = [...new Set((m.gcode_template.match(/\{([A-Za-z0-9_]+)\}/g) || []).map((s) => s.slice(1, -1)))];
   const params = {};
   placeholders.forEach((k) => (params[k] = document.getElementById(`mp_${k}`).value));
   try {
@@ -2101,7 +2329,7 @@ async function sendConsoleCommand() {
         `<div class="banner-warn">Send <code>${esc(cmd)}</code> to <strong>${esc(p.name)}</strong>?</div>
          <div class="row" style="justify-content:flex-end">
            <button class="btn" onclick="closeModal()">Cancel</button>
-           <button class="btn danger" onclick="confirmConsoleSend('${esc(cmd)}')">Confirm send</button>
+           <button class="btn danger" onclick="confirmConsoleSend(${jsArg(cmd)})">Confirm send</button>
          </div>`
       );
     } else {
@@ -2160,16 +2388,26 @@ function openAlertsModal() {
   );
 }
 
+// Close preset popover on outside click
+document.addEventListener("click", () => {
+  const menu = document.getElementById("thermalPresetMenu");
+  if (menu) menu.classList.remove("open");
+});
+
 // ==================== BOOTSTRAP ====================
 (async function init() {
   initToolpathInteraction();
+  updateSliderTrack(document.getElementById("slSpeed"));
+  updateSliderTrack(document.getElementById("slFlow"));
+  updateSliderTrack(document.getElementById("slAccel"));
+  updateSliderTrack(document.getElementById("tpLayerSlider"));
   await loadSettings().catch(() => {});
   const qp = new URLSearchParams(window.location.search);
   const reqTheme = qp.get("theme");
   if (reqTheme === "light" || reqTheme === "dark") {
     document.documentElement.setAttribute("data-theme", reqTheme);
     const tb = document.getElementById("themeToggleBtn");
-    if (tb) tb.textContent = reqTheme === "dark" ? "Light mode" : "Dark mode";
+    if (tb) tb.textContent = reqTheme === "dark" ? "Light" : "Dark";
   }
   await loadPrintersAndState();
   await loadQueue().catch(() => {});
@@ -2184,5 +2422,11 @@ function openAlertsModal() {
   setInterval(() => {
     loadPrintersAndState();
     if (STATE.activeSection === "macros") loadConsole().catch(() => {});
+    const rt = STATE.runtime;
+    if (rt && rt.connected && rt.capabilities && rt.capabilities.has_camera) {
+      if (STATE.activeSection === "overview") refreshCamera("ov");
+      else if (STATE.activeSection === "toolpath") refreshCamera("tp");
+      else if (STATE.activeSection === "monitoring") refreshCamera("ai");
+    }
   }, 3000);
 })();

@@ -233,23 +233,39 @@ class BoSsHubHandler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:
         return  # keep console clean
 
+    def _cors_origin(self) -> str | None:
+        origin = (self.headers.get("Origin") or "").strip()
+        if not origin:
+            return None
+        if origin == "null" or origin.startswith("file://") or re.match(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?$", origin):
+            return origin
+        return None
+
     def _send_json(self, obj: Any, status: int = 200) -> None:
         body = json.dumps(obj, indent=2).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        cors = self._cors_origin()
+        if cors:
+            self.send_header("Access-Control-Allow-Origin", cors)
+            self.send_header("Vary", "Origin")
         self.end_headers()
         self.wfile.write(body)
 
     def _read_json(self) -> dict[str, Any]:
         length = int(self.headers.get("Content-Length", "0"))
+        if length > 64 * 1024 * 1024:
+            raise ValueError("Request body too large")
         raw = self.rfile.read(length) if length > 0 else b"{}"
         return json.loads(raw.decode("utf-8", errors="ignore") or "{}")
 
     def do_OPTIONS(self) -> None:
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        cors = self._cors_origin()
+        if cors:
+            self.send_header("Access-Control-Allow-Origin", cors)
+            self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
@@ -275,8 +291,9 @@ class BoSsHubHandler(http.server.BaseHTTPRequestHandler):
 
         # Serve static UI files from resources/web/boss_suite/
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
-        target = (WEB_SUITE_DIR / rel).resolve()
-        if not str(target).startswith(str(WEB_SUITE_DIR.resolve())) or not target.is_file():
+        suite_root = WEB_SUITE_DIR.resolve()
+        target = (suite_root / rel).resolve()
+        if not target.is_relative_to(suite_root) or not target.is_file():
             # Fallback for shared icon
             if rel == "boss_icon.png":
                 alt = ROOT_DIR / "resources" / "web" / "boss_fleet" / "boss_icon.png"

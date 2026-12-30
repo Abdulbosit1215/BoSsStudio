@@ -5,6 +5,7 @@ import hashlib
 import io
 import math
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -263,11 +264,22 @@ class TimelapseManager:
         out_path.write_bytes(frame_bytes)
         return out_path
 
+    @staticmethod
+    def _sanitize_slug(job_slug: str) -> str:
+        clean = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(job_slug or "").strip()).strip(".")
+        if not clean or ".." in clean:
+            raise ValueError("Invalid timelapse job slug")
+        return clean[:80]
+
     def capture_timelapse_frame(self, job_slug: str, frame_bytes: bytes, frame_idx: int) -> Path:
         disk = self.check_disk_space(self.base_dir)
         if not disk["ok"]:
             raise RuntimeError(f"Timelapse paused: low disk space ({disk['free_mb']} MB free)")
-        job_dir = self.base_dir / "sessions" / job_slug
+        safe_slug = self._sanitize_slug(job_slug)
+        sessions_root = (self.base_dir / "sessions").resolve()
+        job_dir = (sessions_root / safe_slug).resolve()
+        if not job_dir.is_relative_to(sessions_root):
+            raise ValueError("Invalid timelapse session path")
         job_dir.mkdir(parents=True, exist_ok=True)
         ext = ".png" if frame_bytes[:4] == b"\x89PNG" else ".jpg"
         frame_path = job_dir / f"frame_{frame_idx:05d}{ext}"
@@ -307,30 +319,38 @@ class TimelapseManager:
         return out
 
     def encode_session(self, job_slug: str, fps: int = 12) -> Dict[str, Any]:
-        job_dir = self.base_dir / "sessions" / job_slug
+        safe_slug = self._sanitize_slug(job_slug)
+        sessions_root = (self.base_dir / "sessions").resolve()
+        job_dir = (sessions_root / safe_slug).resolve()
+        if not job_dir.is_relative_to(sessions_root):
+            raise ValueError("Invalid timelapse session path")
         frames = sorted(job_dir.glob("frame_*"))
         if not frames:
-            raise FileNotFoundError(f"No timelapse frames found for {job_slug}")
+            raise FileNotFoundError(f"No timelapse frames found for {safe_slug}")
         exports_dir = self.base_dir / "exports"
         exports_dir.mkdir(parents=True, exist_ok=True)
 
-        # Prefer ffmpeg MP4 if installed, else lossless Pillow animated GIF/WebP
+        # Prefer ffmpeg MP4 if installed, else lossless Pillow animated GIF
         ffmpeg = shutil.which("ffmpeg")
         if ffmpeg:
-            out_mp4 = exports_dir / f"{job_slug}.mp4"
+            out_mp4 = exports_dir / f"{safe_slug}.mp4"
             pattern = str(job_dir / f"frame_%05d{frames[0].suffix}")
+            run_kwargs: Dict[str, Any] = {"capture_output": True, "text": True, "timeout": 60}
+            if os.name == "nt":
+                run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
             res = subprocess.run(
                 [ffmpeg, "-y", "-framerate", str(max(1, fps)), "-i", pattern, "-c:v", "libx264", "-pix_fmt", "yuv420p", str(out_mp4)],
-                capture_output=True,
-                text=True,
-                timeout=60,
+                **run_kwargs,
             )
             if res.returncode == 0 and out_mp4.exists():
                 return {"path": str(out_mp4), "format": "mp4", "frames": len(frames)}
 
         if HAS_PIL:
-            out_gif = exports_dir / f"{job_slug}.gif"
-            imgs = [Image.open(p).convert("RGB").resize((480, 360)) for p in frames[:120]]
+            out_gif = exports_dir / f"{safe_slug}.gif"
+            imgs = []
+            for p in frames[:120]:
+                with Image.open(p) as im:
+                    imgs.append(im.convert("RGB").resize((480, 360)))
             imgs[0].save(out_gif, save_all=True, append_images=imgs[1:], duration=int(1000 / max(1, fps)), loop=0)
             return {"path": str(out_gif), "format": "gif", "frames": len(imgs)}
 

@@ -119,8 +119,12 @@ public:
         }
         if (conn) {
             conn->running.store(false);
-            if (conn->poller.joinable())
-                conn->poller.join();
+            if (conn->poller.joinable()) {
+                if (conn->poller.get_id() == std::this_thread::get_id())
+                    conn->poller.detach();
+                else
+                    conn->poller.join();
+            }
         }
     }
 
@@ -136,13 +140,32 @@ public:
             base = it->second->base_url;
         }
         command_id = std::to_string(++m_seq);
+        bool ok = false;
+        if (method == "server.files.delete_file") {
+            std::string path_arg;
+            if (params.is_object() && params.contains("path") && params["path"].is_string())
+                path_arg = params["path"].get<std::string>();
+            else if (params.is_object() && params.contains("filename") && params["filename"].is_string())
+                path_arg = params["filename"].get<std::string>();
+            if (path_arg.empty()) return false;
+            std::string del_url = base + "/server/files/" + path_arg;
+            Slic3r::Http::del(del_url)
+                .timeout_max(8)
+                .on_complete([&](std::string, unsigned status) {
+                    ok = (status >= 200 && status < 300);
+                })
+                .on_error([&](std::string, std::string, unsigned) {
+                    ok = false;
+                })
+                .perform_sync();
+            return ok;
+        }
+
         std::string endpoint = "/printer/gcode/script";
         if (method == "printer.print.pause") endpoint = "/printer/print/pause";
         else if (method == "printer.print.resume") endpoint = "/printer/print/resume";
         else if (method == "printer.print.cancel") endpoint = "/printer/print/cancel";
-        else if (method == "server.files.delete_file") endpoint = "/server/files/gcodes";
 
-        bool ok = false;
         Slic3r::Http::post(base + endpoint)
             .header("Content-Type", "application/json")
             .set_post_body(params.dump())

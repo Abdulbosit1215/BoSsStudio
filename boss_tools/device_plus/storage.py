@@ -268,6 +268,7 @@ class DeviceStorage:
             "currency": "USD",
             "kwh_rate": 0.15,
             "estimated_printer_watts": 180.0,
+            "timelapse_enabled": False,
             "timelapse_dir": str(self.db_path.parent / "timelapses"),
             "timelapse_mode": "layer",
             "timelapse_interval_s": 15,
