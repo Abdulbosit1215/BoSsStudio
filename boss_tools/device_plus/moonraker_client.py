@@ -364,15 +364,30 @@ class MoonrakerClient:
 
     @staticmethod
     def _resolve_cam_url(base_url: str, raw_url: str) -> str:
-        if not raw_url:
+        raw = (raw_url or "").strip()
+        if not raw:
             return ""
-        if raw_url.startswith("http://") or raw_url.startswith("https://"):
-            return raw_url
-        parsed = urllib.parse.urlparse(base_url)
-        origin = f"{parsed.scheme}://{parsed.netloc}"
-        if not raw_url.startswith("/"):
-            raw_url = "/" + raw_url
-        return origin + raw_url
+        parsed_base = urllib.parse.urlparse(base_url)
+        base_host = parsed_base.hostname or ""
+        if raw.startswith("http://") or raw.startswith("https://"):
+            p = urllib.parse.urlparse(raw)
+            # Replace accidental placeholder hostname ("host") with the printer's real host
+            if (p.hostname or "").lower() == "host" and base_host:
+                netloc = base_host if not p.port else f"{base_host}:{p.port}"
+                norm_path = re.sub(r"/{2,}", "/", p.path or "/")
+                return urllib.parse.urlunparse((p.scheme, netloc, norm_path, p.params, p.query, p.fragment))
+            norm_path = re.sub(r"/{2,}", "/", p.path or "/")
+            if norm_path != p.path:
+                return urllib.parse.urlunparse((p.scheme, p.netloc, norm_path, p.params, p.query, p.fragment))
+            return raw
+        # Relative Moonraker webcam URL (e.g. "/webcam/?action=snapshot"):
+        # Standard Moonraker listens on :7125 while nginx/crowsnest serves /webcam on port 80.
+        if parsed_base.port == 7125 and base_host:
+            origin = f"{parsed_base.scheme}://{base_host}"
+        else:
+            origin = f"{parsed_base.scheme}://{parsed_base.netloc}"
+        norm_rel = re.sub(r"/{2,}", "/", raw if raw.startswith("/") else "/" + raw)
+        return origin + norm_rel
 
     def poll_telemetry(self, base_url: str, state: PrinterRuntimeState, api_key: Optional[str] = None) -> PrinterRuntimeState:
         state.last_poll_ts = time.time()
@@ -687,10 +702,59 @@ class MoonrakerClient:
         )
         return res
 
+    @staticmethod
+    def _read_single_frame(url: str, api_key: Optional[str] = None, timeout: float = 4.0) -> Tuple[bytes, str, float]:
+        headers = {"User-Agent": "BoSs-Studio-DevicePlus/1.0"}
+        if api_key:
+            headers["X-Api-Key"] = api_key
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        t0 = time.perf_counter()
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            ctype = resp.headers.get("Content-Type", "image/jpeg")
+            if "multipart/" in ctype.lower():
+                # Extract the first complete JPEG frame from an MJPEG stream instead of hanging forever
+                buf = bytearray()
+                while len(buf) < 4 * 1024 * 1024:
+                    chunk = resp.read(16384)
+                    if not chunk:
+                        break
+                    buf.extend(chunk)
+                    soi = buf.find(b"\xff\xd8")
+                    if soi != -1:
+                        eoi = buf.find(b"\xff\xd9", soi + 2)
+                        if eoi != -1:
+                            frame = bytes(buf[soi : eoi + 2])
+                            return frame, "image/jpeg", round((time.perf_counter() - t0) * 1000.0, 1)
+                raise RuntimeError("MJPEG stream returned no complete JPEG frame")
+            data = resp.read(8 * 1024 * 1024)
+            return data, ctype, round((time.perf_counter() - t0) * 1000.0, 1)
+
     def fetch_camera_frame(self, snapshot_url: str, api_key: Optional[str] = None) -> Tuple[bytes, str, float]:
         if not snapshot_url:
             raise RuntimeError("No camera snapshot URL configured")
-        return _http_bytes(snapshot_url, api_key=api_key, timeout=4.0)
+        candidates: List[str] = []
+        # If configured as an MJPEG stream URL, prefer its snapshot twin first for fast single-frame fetch
+        if "action=stream" in snapshot_url:
+            candidates.append(snapshot_url.replace("action=stream", "action=snapshot"))
+        candidates.append(snapshot_url)
+        p = urllib.parse.urlparse(snapshot_url)
+        if p.hostname and p.port == 7125:
+            q_snap = (p.query or "action=snapshot").replace("action=stream", "action=snapshot")
+            path = p.path or "/webcam/"
+            candidates.append(f"{p.scheme}://{p.hostname}{path}?{q_snap}")
+            candidates.append(f"{p.scheme}://{p.hostname}:10088{path}?{q_snap}")
+            candidates.append(f"{p.scheme}://{p.hostname}:8080/?action=snapshot")
+        seen = set()
+        last_err: Optional[Exception] = None
+        for u in candidates:
+            if u in seen:
+                continue
+            seen.add(u)
+            try:
+                return self._read_single_frame(u, api_key=api_key, timeout=4.0)
+            except Exception as exc:
+                last_err = exc
+        raise RuntimeError(str(last_err or "Camera fetch failed"))
 
     def build_profile_commands(
         self,

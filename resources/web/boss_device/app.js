@@ -142,11 +142,26 @@ function setAccessFilter(mode) {
   renderPrinterList();
 }
 
+function stopCameraStreams(exceptPrefix) {
+  ["ov", "tp", "ai"].forEach((pf) => {
+    if (pf === exceptPrefix) return;
+    const img = document.getElementById(`${pf}CamImg`);
+    if (img && img.dataset.streamKey) {
+      delete img.dataset.streamKey;
+      img.onload = null;
+      img.onerror = null;
+      img.src = "";
+    }
+  });
+}
+
 function switchSection(sec) {
   if (STATE.activeSection === "toolpath" && sec !== "toolpath" && STATE.tpPlaying) {
     toggleToolpathPlay();
   }
   STATE.activeSection = sec;
+  const activeCamPrefix = sec === "overview" ? "ov" : sec === "toolpath" ? "tp" : sec === "monitoring" ? "ai" : null;
+  stopCameraStreams(activeCamPrefix);
   document.getElementById("headerSectionTitle").textContent = SECTION_TITLES[sec] || sec;
   document.querySelectorAll(".nav-item").forEach((b) => {
     b.classList.toggle("active", b.dataset.section === sec);
@@ -154,7 +169,9 @@ function switchSection(sec) {
   document.querySelectorAll(".section-view").forEach((v) => {
     v.classList.toggle("active", v.id === `sec-${sec}`);
   });
-  if (sec === "toolpath") {
+  if (sec === "overview") {
+    refreshCamera("ov");
+  } else if (sec === "toolpath") {
     loadLiveToolpath();
     refreshCamera("tp");
   } else if (sec === "monitoring") {
@@ -329,7 +346,7 @@ function openPrinterModal(edit = false) {
           <option value="link" ${p && p.access_mode === "link" ? "selected" : ""}>Link (Vendor / Remote)</option>
         </select>
       </div>
-      <div class="field"><label>Camera snapshot URL (optional, auto-discovered if empty)</label><input id="mpCam" type="text" value="${esc(p ? p.camera_url : "")}" placeholder="http://host/webcam/?action=snapshot" /></div>
+      <div class="field"><label>Camera URL (optional — leave blank to auto-detect)</label><input id="mpCam" type="text" value="${esc(p ? p.camera_url : "")}" placeholder="Leave blank for Moonraker auto-detect" /></div>
       <div class="field"><label>Moonraker API key (stored in Windows DPAPI, optional)</label><input id="mpKey" type="password" placeholder="Leave blank if none / keep existing" /></div>
       <div class="row" style="justify-content:flex-end;margin-top:8px">
         <button class="btn" onclick="closeModal()">Cancel</button>
@@ -599,20 +616,48 @@ function drawTempChart() {
   });
 }
 
-async function refreshCamera(prefix) {
+async function refreshCamera(prefix, forceSnapshot = false) {
   const p = selectedPrinter();
   const img = document.getElementById(`${prefix}CamImg`);
   const empty = document.getElementById(`${prefix}CamEmpty`);
   if (!img || !empty) return;
   if (!p) {
+    delete img.dataset.streamKey;
     img.style.display = "none";
     empty.style.display = "flex";
     return;
   }
-  if (STATE.camInFlight) return;
-  STATE.camInFlight = true;
   const srcSel = document.getElementById("ovCamSource");
   const src = srcSel ? srcSel.value : "";
+  const rt = STATE.runtime;
+  const sources = (rt && rt.camera_sources) || [];
+  const activeSrc = sources.find((c) => c.uid === src) || sources[0];
+  const hasStream = !forceSnapshot && activeSrc && activeSrc.stream_url && activeSrc.stream_url.includes("action=stream");
+  const streamKey = `${p.id}|${src}`;
+
+  if (hasStream) {
+    // Already streaming this exact printer + camera source -> keep live MJPEG unbroken
+    if (img.dataset.streamKey === streamKey && img.style.display !== "none") return;
+    img.dataset.streamKey = streamKey;
+    img.onload = () => {
+      img.style.display = "block";
+      empty.style.display = "none";
+    };
+    img.onerror = () => {
+      if (img.dataset.streamKey === streamKey) {
+        delete img.dataset.streamKey;
+        img.onload = null;
+        img.onerror = null;
+        refreshCamera(prefix, true);
+      }
+    };
+    img.src = `/api/printers/${encodeURIComponent(p.id)}/camera/stream?source=${encodeURIComponent(src)}&t=${Date.now()}`;
+    return;
+  }
+
+  delete img.dataset.streamKey;
+  if (STATE.camInFlight) return;
+  STATE.camInFlight = true;
   const url = `/api/printers/${encodeURIComponent(p.id)}/camera/snapshot?source=${encodeURIComponent(src)}&t=${Date.now()}`;
   try {
     const res = await fetch(url);
@@ -621,6 +666,8 @@ async function refreshCamera(prefix) {
     const objUrl = URL.createObjectURL(blob);
     if (img._prevUrl) URL.revokeObjectURL(img._prevUrl);
     img._prevUrl = objUrl;
+    img.onload = null;
+    img.onerror = null;
     img.src = objUrl;
     img.style.display = "block";
     empty.style.display = "none";

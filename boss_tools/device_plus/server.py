@@ -11,6 +11,7 @@ import socket
 import threading
 import time
 import urllib.parse
+import urllib.request
 from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -161,18 +162,25 @@ class DevicePlusController:
         try:
             if rediscover or not state.capabilities.get("has_moonraker"):
                 caps, cams = self.client.discover_capabilities(base_url, api_key=api_key)
-                if printer.get("camera_url") and not any(c.get("snapshot_url") == printer["camera_url"] or c.get("stream_url") == printer["camera_url"] for c in cams):
-                    cams.insert(
-                        0,
-                        {
-                            "uid": "configured",
-                            "name": "Configured Camera",
-                            "stream_url": printer["camera_url"],
-                            "snapshot_url": printer["camera_url"],
-                            "service": "custom",
-                        },
-                    )
-                    caps["has_camera"] = True
+                if printer.get("camera_url"):
+                    resolved_cfg = self.client._resolve_cam_url(base_url, printer["camera_url"])
+                    cfg_stream = resolved_cfg.replace("action=snapshot", "action=stream") if "action=snapshot" in resolved_cfg else resolved_cfg
+                    cfg_snap = resolved_cfg.replace("action=stream", "action=snapshot") if "action=stream" in resolved_cfg else resolved_cfg
+                    if resolved_cfg and not any(
+                        c.get("snapshot_url") in (resolved_cfg, cfg_snap) or c.get("stream_url") in (resolved_cfg, cfg_stream)
+                        for c in cams
+                    ):
+                        cams.insert(
+                            0,
+                            {
+                                "uid": "configured",
+                                "name": "Configured Camera",
+                                "stream_url": cfg_stream,
+                                "snapshot_url": cfg_snap,
+                                "service": "custom",
+                            },
+                        )
+                    caps["has_camera"] = len(cams) > 0
                 state.capabilities = caps
                 state.camera_sources = cams
                 self.storage.update_printer_capabilities(printer_id, caps, cams)
@@ -330,15 +338,43 @@ class DevicePlusController:
             except Exception as exc:
                 self._append_console(printer["id"], "err", f"Timelapse capture skipped: {exc}")
 
-    def _resolve_active_snapshot_url(self, printer: Dict[str, Any], state: PrinterRuntimeState, source_uid: Optional[str] = None) -> str:
-        sources = state.camera_sources or printer.get("camera_sources") or []
+    def _resolve_camera_candidates(self, printer: Dict[str, Any], state: PrinterRuntimeState, source_uid: Optional[str] = None, prefer_stream: bool = False) -> List[str]:
+        base_url = build_base_url(printer["host"], int(printer["port"]))
+        sources = list(state.camera_sources or printer.get("camera_sources") or [])
+        ordered: List[Dict[str, Any]] = []
         if source_uid:
             for c in sources:
                 if c.get("uid") == source_uid:
-                    return c.get("snapshot_url") or c.get("stream_url") or ""
-        if sources:
-            return sources[0].get("snapshot_url") or sources[0].get("stream_url") or ""
-        return printer.get("camera_url") or ""
+                    ordered.append(c)
+            for c in sources:
+                if c.get("uid") != source_uid:
+                    ordered.append(c)
+        else:
+            ordered = sources
+        urls: List[str] = []
+        primary_key = "stream_url" if prefer_stream else "snapshot_url"
+        fallback_key = "snapshot_url" if prefer_stream else "stream_url"
+        for c in ordered:
+            for k in (primary_key, fallback_key):
+                u = self.client._resolve_cam_url(base_url, str(c.get(k) or ""))
+                if u and u not in urls:
+                    urls.append(u)
+        if printer.get("camera_url"):
+            u = self.client._resolve_cam_url(base_url, str(printer["camera_url"]))
+            if u and u not in urls:
+                urls.append(u)
+        return urls
+
+    def _resolve_active_snapshot_url(self, printer: Dict[str, Any], state: PrinterRuntimeState, source_uid: Optional[str] = None) -> str:
+        cands = self._resolve_camera_candidates(printer, state, source_uid=source_uid, prefer_stream=False)
+        return cands[0] if cands else ""
+
+    def _resolve_active_stream_url(self, printer: Dict[str, Any], state: PrinterRuntimeState, source_uid: Optional[str] = None) -> str:
+        cands = self._resolve_camera_candidates(printer, state, source_uid=source_uid, prefer_stream=True)
+        for u in cands:
+            if "action=stream" in u:
+                return u
+        return cands[0] if cands else ""
 
     def _poll_loop(self) -> None:
         while not self._stop_event.is_set():
@@ -366,12 +402,18 @@ class DevicePlusController:
     # ---------- High-Level Actions ----------
     def get_snapshot_bytes(self, printer_id: str, source_uid: Optional[str] = None) -> Tuple[bytes, str, float]:
         printer, state, _, api_key = self._printer_conn(printer_id)
-        url = self._resolve_active_snapshot_url(printer, state, source_uid=source_uid)
-        if not url:
+        candidates = self._resolve_camera_candidates(printer, state, source_uid=source_uid, prefer_stream=False)
+        if not candidates:
             raise RuntimeError("No camera configured or discovered for this printer.")
-        raw, ctype, latency = self.client.fetch_camera_frame(url, api_key=api_key)
-        self._last_frame_cache[printer_id] = (raw, ctype, time.time())
-        return raw, ctype, latency
+        last_err: Optional[Exception] = None
+        for url in candidates:
+            try:
+                raw, ctype, latency = self.client.fetch_camera_frame(url, api_key=api_key)
+                self._last_frame_cache[printer_id] = (raw, ctype, time.time())
+                return raw, ctype, latency
+            except Exception as exc:
+                last_err = exc
+        raise RuntimeError(str(last_err or "Camera snapshot failed"))
 
     def get_live_toolpath(self, printer_id: str, requested_filename: Optional[str] = None, expected_sha256: Optional[str] = None) -> Dict[str, Any]:
         printer, state, base_url, api_key = self._printer_conn(printer_id)
@@ -797,6 +839,50 @@ def make_handler(ctrl: DevicePlusController):
                             self._send_bytes(200, raw, ctype, {"X-Latency-Ms": str(lat)})
                         except Exception as exc:
                             self._send_json(503, {"error": redact_secrets(str(exc)), "camera_available": False})
+                        return
+                    if sub == "/camera/stream":
+                        src = (qs.get("source") or [None])[0]
+                        try:
+                            printer, state, _, api_key = ctrl._printer_conn(pid)
+                            stream_url = ctrl._resolve_active_stream_url(printer, state, source_uid=src)
+                            if not stream_url:
+                                self._send_json(503, {"error": "No camera stream URL configured"})
+                                return
+                            # Normalize legacy :7125/webcam URLs to port 80
+                            p_url = urllib.parse.urlparse(stream_url)
+                            if p_url.hostname and p_url.port == 7125 and "/webcam" in (p_url.path or ""):
+                                stream_url = urllib.parse.urlunparse((p_url.scheme, p_url.hostname, p_url.path, p_url.params, p_url.query, p_url.fragment))
+                            headers = {"User-Agent": "BoSs-Studio-DevicePlus/1.0"}
+                            if api_key:
+                                headers["X-Api-Key"] = api_key
+                            req = urllib.request.Request(stream_url, headers=headers, method="GET")
+                            with urllib.request.urlopen(req, timeout=4.0) as upstream:
+                                ctype = upstream.headers.get("Content-Type", "")
+                                if "multipart/" not in ctype.lower():
+                                    self._send_json(502, {"error": "Upstream is not an MJPEG stream"})
+                                    return
+                                self.send_response(200)
+                                cors = self._cors_origin()
+                                if cors:
+                                    self.send_header("Access-Control-Allow-Origin", cors)
+                                    self.send_header("Vary", "Origin")
+                                self.send_header("Content-Type", ctype)
+                                self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
+                                self.send_header("Connection", "close")
+                                self.end_headers()
+                                while not ctrl._stop_event.is_set():
+                                    chunk = upstream.read(16384)
+                                    if not chunk:
+                                        break
+                                    self.wfile.write(chunk)
+                                    self.wfile.flush()
+                        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                            pass
+                        except Exception as exc:
+                            try:
+                                self._send_json(503, {"error": redact_secrets(str(exc)), "camera_available": False})
+                            except Exception:
+                                pass
                         return
                     if sub == "/toolpath":
                         fn = (qs.get("filename") or [None])[0]
